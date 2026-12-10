@@ -22,7 +22,9 @@ function texts(node: Node | string, out: { text: string; color?: unknown; dim?: 
   return out
 }
 
-async function mount($: Parameters<Parameters<typeof test>[2]>[0], on: Parameters<Parameters<typeof test>[2]>[1]) {
+const CONTEXT = { tokens: 410_000, window: 1_000_000, percent: 41, breakdown: { isAutoCompactEnabled: true, autoCompactThreshold: 800_000 } }
+
+async function mount($: Parameters<Parameters<typeof test>[2]>[0], on: Parameters<Parameters<typeof test>[2]>[1], context: object = CONTEXT) {
   const clock = mock.clock(on, { now: Date.now() })
   on('session.start', () => ({ cwd: '/home/dev/hairline' }))
   on('fs.stat', () => ({ deny: 'ENOENT' }) as never)
@@ -33,7 +35,7 @@ async function mount($: Parameters<Parameters<typeof test>[2]>[0], on: Parameter
   on('session.usage', () => ({
     value: {
       startedAt: Date.now(),
-      context: { tokens: 410_000, window: 1_000_000, percent: 41, breakdown: { isAutoCompactEnabled: true, autoCompactThreshold: 800_000 } as never },
+      context: context as never,
       rateLimits: [{ kind: 'five_hour', percentUsed: 34 }, { kind: 'seven_day', percentUsed: 58 }],
     },
   }))
@@ -82,6 +84,35 @@ test('the scan head crosses the whole bar in 3 steps and leaves the percent alon
   // The percent keeps its text under the tail.
   const early = scanCells(runs, scan, 0.2)
   expect(early.slice(4, 9).map(c => c.text).join('')).toBe(' 41% ')
+})
+
+// The bar's text: its glyph runs and the percent on it.
+async function barText(tree: () => Promise<Node>): Promise<string> {
+  return texts(await tree()).filter(t => /^[━─┃ \d%]+$/.test(t.text) && /[━─┃]/.test(t.text) || /^ \d+% $/.test(t.text)).map(t => t.text).join('')
+}
+
+// Before the first reply the engine sends no token count, only the /context estimate.
+const FRESH = (breakdown: object) => ({ window: 1_000_000, breakdown: { isAutoCompactEnabled: true, rawMaxTokens: 1_000_000, autoCompactThreshold: 967_000, autocompactSource: 'model-default', model: 'claude-opus-5-5', totalTokens: 24_000, ...breakdown } })
+
+test('a fresh session fills the bar from the estimate and marks compaction at the tuned window', { options: { layout: 'scan' } }, async ($, on) => {
+  const { ui, tree } = await mount($, on, FRESH({}))
+  await ui.advance(3_000)
+  const bar = await barText(tree)
+  expect(bar).toMatch(/━ 2% ─/)
+  // Opus 5.5 compacts at 400k less the 33k reserve, though the API reports the 1M limit.
+  expect(bar.indexOf('┃')).toBe(Math.floor(0.367 * (COLUMNS - 4)))
+})
+
+test('the mark follows the window the API reports when it names one, or a model with no tuned window', { options: { layout: 'scan' } }, async ($, on) => {
+  const { ui, tree } = await mount($, on, FRESH({ model: 'claude-haiku-5-5' }))
+  await ui.advance(3_000)
+  expect((await barText(tree)).indexOf('┃')).toBe(Math.floor(0.967 * (COLUMNS - 4)))
+})
+
+test('a window set in the settings moves the mark', { options: { layout: 'scan' } }, async ($, on) => {
+  const { ui, tree } = await mount($, on, FRESH({ rawMaxTokens: 500_000, autoCompactThreshold: 467_000, autocompactSource: 'settings' }))
+  await ui.advance(3_000)
+  expect((await barText(tree)).indexOf('┃')).toBe(Math.floor(0.467 * (COLUMNS - 4)))
 })
 
 test('scan: one bar and one row; the bar lights up while a turn runs, in the phase color', { options: { layout: 'scan' } }, async ($, on) => {

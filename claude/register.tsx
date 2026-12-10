@@ -263,14 +263,29 @@ function rampColor(c: Palette, pct: number, compactAt: number | null): string {
   return c.ramp[Math.min(c.ramp.length - 1, Math.floor(share * c.ramp.length))]!
 }
 
+// /context measures against these tuned windows while autoCompactWindow is unset or "auto", but
+// the plugin API (Claude Code 2.1.341) reports the model's own limit there, with source model-default.
+// Once the API sends the tuned window, rawMaxTokens drops below the window and this stops applying.
+const TUNED_WINDOWS: [RegExp, number][] = [[/^claude-(opus-5-5|sonnet-5-5|fable-5-2)/, 400_000]]
+
 // The breakdown comes from the local /context estimate, which costs no API request.
-async function readCompactAt($: EngineInterface): Promise<void> {
+async function readBreakdown($: EngineInterface): Promise<void> {
   try {
     const { context } = await $.session.usage({ breakdown: 'summary' })
     const b = context.breakdown
-    session.compactAt = b?.isAutoCompactEnabled && b.autoCompactThreshold ? (b.autoCompactThreshold / context.window) * 100 : null
+    let threshold = b?.isAutoCompactEnabled ? b.autoCompactThreshold : undefined
+    const tuned = b?.autocompactSource === 'model-default' && b.rawMaxTokens === context.window
+      ? TUNED_WINDOWS.find(([model]) => model.test(b.model))?.[1]
+      : undefined
+    if (b && threshold && tuned && tuned < b.rawMaxTokens) threshold -= b.rawMaxTokens - tuned // the reserve stays what the engine keeps
+    session.compactAt = threshold ? (threshold / context.window) * 100 : null
+    // The engine counts no tokens before the first reply or after a compaction; the estimate fills the bar meanwhile.
+    session.context = context.tokens === undefined && b
+      ? { ...context, tokens: b.totalTokens, percent: Math.round((b.totalTokens / context.window) * 100) }
+      : context
+  } catch {} finally {
     redraw($)
-  } catch {}
+  }
 }
 
 // Largest first. Each cut is where the unit below would round up to 1000: 999,500 prints 1000k
@@ -678,10 +693,9 @@ async function readIdle($: EngineInterface): Promise<void> {
   const now = await $.clock.now()
   if (session.phase !== 'idle' || now - idleReadAt < IDLE_REFRESH_MS) return
   idleReadAt = now
-  const [usage, rows] = await Promise.all([$.session.usage().catch(() => null), $.config.list().catch(() => null)])
-  if (usage) session.context = usage.context
+  const rows = await $.config.list().catch(() => null)
   if (rows) readRows(rows)
-  redraw($)
+  await readBreakdown($)
 }
 
 async function load($: EngineInterface): Promise<void> {
@@ -690,7 +704,7 @@ async function load($: EngineInterface): Promise<void> {
   void $.command.register({ name: 'hairline-fonts', description: 'Look for a Nerd Font again, after installing or removing one' }).catch(() => {})
   void readExchange($)
   void readExtra($)
-  void readCompactAt($)
+  void readBreakdown($)
   void readDisplayHz($)
   const saving = restore($).then(saved => {
     if (saved?.stats && counted(saved.stats) > counted(session.stats)) session.stats = { ...emptyStats(), ...saved.stats }
@@ -704,7 +718,7 @@ async function load($: EngineInterface): Promise<void> {
   ])
   if (saved?.limitStart) session.limitStart = { ...saved.limitStart, ...session.limitStart }
   if (usage) {
-    session.context = usage.context
+    session.context ??= usage.context // readBreakdown may have filled in the estimate already
     session.rateLimits = usage.rateLimits
     session.costUsd = usage.cost?.usd ?? null
     session.stats.costStart ??= session.costUsd
@@ -1327,7 +1341,7 @@ export const register: Register = (on, options) => {
       session.stats.costStart ??= e.cost.usd
     }
     redraw($)
-    if (windowChanged) void readCompactAt($)
+    if (windowChanged) void readBreakdown($)
     return next(e)
   })
 
