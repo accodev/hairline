@@ -71,8 +71,15 @@ export const RATE_LIMIT_WINDOWS = [
 ] as const
 
 const C = {
-  ok: 2, warn: 3, bad: 1, folder: 4, branch: 5, track: 8, marker: 15,
-  ramp: [10, 2, 11, 3, 1, 9],
+  ok: 2, warn: 3, bad: 1, folder: 4, branch: 5, track: 8,
+} as const
+// The context bar draws in fixed colors, as in Claude Code: dim has no fade, so the light's tail and
+// the quiet track need colors of their own. Each fade is the body at 53% over a dark background.
+const BAR = {
+  ramp: ['#23d18b', '#0dbc79', '#f5f543', '#c8c810', '#cd3131', '#f14c4c'],
+  marker: '#f2f2f2', track: '#5f5f5f',
+  receiving: { head: '#23d18b', body: '#0dbc79', fade: '#0e6b4a' },
+  tool: { head: '#f5f543', body: '#c8c810', fade: '#727212' },
 } as const
 // Pi's thinking levels; "minimal" and "off" have no color of their own and draw dim.
 const EFFORT_COLORS: Record<string, number> = { low: 4, medium: 5, high: 13, xhigh: 1, max: 9 }
@@ -84,7 +91,7 @@ export type LimitStart = Record<string, { pct: number; at: number; resetsAt?: st
 // The month's extra usage, in the currency the account is billed in.
 export type Extra = { used: number; limit: number; currency: string; pct: number }
 export type Stats = { input: number; write: number; read: number; output: number; costUsd: number | null }
-export type Style = { color?: number; dim?: boolean; bold?: boolean; underline?: boolean; inverse?: boolean }
+export type Style = { color?: number | string; dim?: boolean; bold?: boolean; underline?: boolean; inverse?: boolean }
 
 export type View = {
   folder: string // the repository's name: in a worktree, the main checkout's folder
@@ -132,7 +139,8 @@ export function paint(text: string, s: Style = {}): string {
   if (s.dim) codes.push(2)
   if (s.underline) codes.push(4)
   if (s.inverse) codes.push(7)
-  if (s.color !== undefined) codes.push(s.color < 8 ? 30 + s.color : 90 + s.color - 8)
+  if (typeof s.color === 'string') codes.push(38, 2, ...[1, 3, 5].map(i => parseInt((s.color as string).slice(i, i + 2), 16)))
+  else if (s.color !== undefined) codes.push(s.color < 8 ? 30 + s.color : 90 + s.color - 8)
   return codes.length && text ? `\x1b[${codes.join(';')}m${text}\x1b[0m` : text
 }
 const dim = (text: string) => paint(text, { dim: true })
@@ -145,9 +153,9 @@ function severity(pct: number): number {
 }
 
 // Red at the compaction point, which is where the context runs out in practice.
-function rampColor(pct: number, compactAt: number | null): number {
+function rampColor(pct: number, compactAt: number | null): string {
   const share = pct / (compactAt ?? 100)
-  return C.ramp[Math.max(0, Math.min(C.ramp.length - 1, Math.floor(share * C.ramp.length)))]!
+  return BAR.ramp[Math.max(0, Math.min(BAR.ramp.length - 1, Math.floor(share * BAR.ramp.length)))]!
 }
 
 // Largest first. Each cut is where the unit below would round up to 1000: 999,500 prints 1000k
@@ -385,9 +393,8 @@ function scanBar(v: View, width: number): string {
   type Cell = { ch: string; style: Style; isText?: boolean; isMark?: boolean; isThinking?: boolean }
   const cells: Cell[] = Array.from({ length: width }, (_, i) => {
     const color = rampColor(((i + 0.5) / width) * 100, v.compactAt)
-    if (i === marker && i < width - 1) return { ch: '┃', style: { color: i < filled ? color : C.marker }, isMark: true }
-    // The track is dim text: slot 8 vanishes on translucent and dark backgrounds.
-    return i < filled ? { ch: '━', style: { color } } : { ch: '─', style: { dim: true } }
+    if (i === marker && i < width - 1) return { ch: '┃', style: { color: i < filled ? color : BAR.marker }, isMark: true }
+    return i < filled ? { ch: '━', style: { color } } : { ch: '─', style: { color: BAR.track } }
   })
   if (pct !== null) {
     const label = ` ${Math.round(pct)}% `
@@ -396,16 +403,18 @@ function scanBar(v: View, width: number): string {
   }
   if (v.layout === 'scan' && v.phase !== 'idle') {
     const head = Math.floor((v.scanAt % 1) * (width + SCAN_TAIL))
-    const colors = v.phase === 'receiving' ? [10, 2] : [11, 3]
+    const colors = v.phase === 'receiving' ? BAR.receiving : BAR.tool
     cells.forEach((cell, i) => {
       const d = head - i
       // Dim on a fill slot turns it gray in many terminals, so cells outside the head keep their style.
       // The auto-compact mark keeps its glyph and only takes the light's color, undimmed.
       if (cell.isText || d < 0 || d >= SCAN_TAIL) return
-      const color = d < SCAN_HEAD_CELLS ? colors[0] : colors[1]
-      cells[i] = cell.isMark
-        ? { ch: '┃', style: { color }, isMark: true, isThinking: v.phase === 'sending' }
-        : { ch: '━', style: { color, dim: d >= SCAN_BODY_CELLS }, isThinking: v.phase === 'sending' }
+      const isThinking = v.phase === 'sending'
+      const color = d < SCAN_HEAD_CELLS ? colors.head : colors.body
+      // Pi's thinking paint has no fade of its own, so its tail's end draws dim.
+      cells[i] = cell.isMark ? { ch: '┃', style: { color }, isMark: true, isThinking }
+        : d < SCAN_BODY_CELLS ? { ch: '━', style: { color }, isThinking }
+        : { ch: '━', style: isThinking ? { color, dim: true } : { color: colors.fade }, isThinking }
     })
   }
   let out = ''
