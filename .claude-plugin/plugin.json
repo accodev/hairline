@@ -1,6 +1,6 @@
 {
   "name": "hairline",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "license": "MIT",
   "description": "A status line mod for Claude Code.",
   "hooks": "./claude/hooks.json",
@@ -38,7 +38,7 @@
     "animationFps": {
       "type": "number",
       "title": "Animation frames per second",
-      "description": "How often the scan and the dot line move, 1 to 240. 0 matches the display's refresh rate. Lower values use less CPU.",
+      "description": "How often the scan and the dot line move, 1 to 240. 0 matches the display's refresh rate. Claude Code moves them at most 30 times a second, so higher values change nothing there. Lower values use less CPU.",
       "default": 0
     }
   }

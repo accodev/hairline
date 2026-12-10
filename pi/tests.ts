@@ -233,12 +233,16 @@ test('sending waits with a scan; a stream fills the graph from the bottom', () =
 })
 
 test('scan: the auto-compact mark stays on the bar under the head and takes its color', () => {
-  // 96 cells and a 12-cell tail: the head is on cell h at (h + 0.5) / 108; the mark at 37% is cell 35.
-  const bar = (h: number) => drawFooter(view({ layout: 'scan', phase: 'receiving', scanAt: (h + 0.5) / 108, context: { tokens: 300_000, contextWindow: 1_000_000, percent: 30 }, compactAt: 37 }), 96).lines[0]!
-  for (let h = 0; h < 108; h++) assert.equal([...plain(bar(h))][35], '┃')
-  assert.match(bar(35), new RegExp(`${chr}\\[38;2;35;209;139m━*┃`))
-  // In the dim end of the tail the mark keeps the body color at full strength.
-  assert.match(bar(43), new RegExp(`${chr}\\[38;2;13;188;121m━*┃`))
+  // 96 cells and a 22-cell tail: the head is on cell h at (h + 0.5) / 118; the mark at 37% is cell 35.
+  const bar = (h: number) => drawFooter(view({ layout: 'scan', phase: 'receiving', scanAt: (h + 0.5) / 118, context: { tokens: 300_000, contextWindow: 1_000_000, percent: 30 }, compactAt: 37 }), 96).lines[0]!
+  const markColor = (h: number) => /\x1b\[38;2;([\d;]+)m[━─]*┃/.exec(bar(h).slice(bar(h).lastIndexOf('\x1b[', bar(h).indexOf('┃'))))![1]
+  for (let h = 0; h < 118; h++) assert.equal([...plain(bar(h))][35], '┃')
+  assert.equal(markColor(0), '242;242;242')
+  // The white-hot tip, then the head color, then the body fading back into the mark's own white.
+  assert.equal(markColor(35), '156;234;203')
+  assert.equal(markColor(36), '35;209;139')
+  const fading = markColor(50).split(';').map(Number)
+  assert.ok(fading[0]! > 13 && fading[0]! < 242, `${fading}`)
 })
 
 test('scan: one bar with the percent at the fill edge, one row, and a head in the phase color', () => {
@@ -253,11 +257,11 @@ test('scan: one bar with the percent at the fill edge, one row, and a head in th
   assert.ok(idle.hits.some(h => h.row === 1 && h.action === 'ledger'))
   // The window name is gray; the percent alone takes the severity color.
   assert.match(idle.lines[1]!, /\[2m5h \[0m\[\d+m34%/)
-  // Thinking: Pi's own thinking color paints the head; a reply's head is the bar's bright green.
+  // Thinking: the comet's head in Claude's spinner orange; a reply's head is the bar's bright green.
   const thinking = drawFooter(view({ ...base, phase: 'sending', scanAt: 0.5, thinking: t => `<${t}>` }), 120).lines[0]!
-  assert.match(thinking, /<━━>/)
+  assert.match(thinking, /\x1b\[38;2;217;119;87m━\x1b\[0m/)
   const writing = drawFooter(view({ ...base, phase: 'receiving', scanAt: 0.5 }), 120).lines[0]!
-  assert.match(writing, /\x1b\[38;2;35;209;139m━━\x1b\[0m/)
+  assert.match(writing, /\x1b\[38;2;35;209;139m━\x1b\[0m/)
   // The fill keeps its color under the scan: the first cells are drawn as idle draws them.
   assert.equal(writing.slice(0, 20), drawFooter(view(base), 120).lines[0]!.slice(0, 20))
   // The head crosses the empty track too: at 0.9 it is past the fill.

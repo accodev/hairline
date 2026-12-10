@@ -18,6 +18,10 @@ const RATE_WARMUP_MS = 1_000
 const HINT_REDRAWS_MAX = 30 // Claude Code folds hint-line redraws past 30 a second
 const FRAMES_MAX = 240 // the fastest common panel; animationFps 0 matches the display
 const FRAMES_FALLBACK = 60 // when no command reports the display's refresh rate
+// Claude Code fires a Client's timer about 30 times a second at most, and each animation moves one
+// frame per tick: asked for a display's 165, the scan crossed the bar at 0.39 of its pace. Measured
+// on 2.1.341 in a pseudo-terminal: 30 a second keeps the pace, 60 reaches 0.6 of it.
+const CLIENT_TICKS_MAX = 30
 const RATIO_MIN_TOKENS = 20 // shorter responses give a noisy characters-per-token ratio
 const RATIO_MIN = 2
 const RATIO_MAX = 6
@@ -64,7 +68,7 @@ export function workspaceWidth(rowCells: number): number {
 const MIDDLE_TOOL_WIDTH = 48
 const MIDDLE_GRAPH_CELLS = 12
 // Scan: the tokens per second at which a reply's head crosses the bar once a second.
-const SCAN_TPS_PER_PASS = 80
+const SCAN_TPS_PER_PASS = 40
 const NERD_FONT_NAME = /nerd ?font|(^|[\s_-])NFM?([\s_.-]|$)/i // CaskaydiaCove Nerd Font, MapleMono-NF-Regular.ttf
 const RATE_LIMIT_WINDOWS = [
   { kind: 'five_hour', label: '5h' },
@@ -85,21 +89,20 @@ type Palette = {
   ok: string; warn: string; bad: string; folder: string; branch: string; track: string; marker: string
   effort: readonly string[]; ramp: readonly string[]
   barTrack: string // the context bar's empty track; '' draws dim
-  // The scan's head, body and the tail's faded end per phase; no fade draws the end dim. Thinking
-  // takes Claude's own spinner color, so the bar thinks in the color Claude Code thinks in.
-  thinking: string; scan: Record<'sending' | 'receiving' | 'tool', { head: string; body: string; fade?: string }>
+  // The scan's head and body per phase; comet needs hex colors to fade the tail. Thinking takes
+  // Claude's own spinner color, so the bar thinks in the color Claude Code thinks in.
+  thinking: string; scan: Record<'sending' | 'receiving' | 'tool', { head: string; body: string; comet?: boolean }>
 }
 const TERMINAL_PALETTE: Palette = {
   ok: 'ansi256(2)', warn: 'ansi256(3)', bad: 'ansi256(1)', folder: 'ansi256(4)', branch: 'ansi256(5)', track: 'ansi256(8)', marker: '#f2f2f2',
   effort: ['ansi256(4)', 'ansi256(5)', 'ansi256(13)', 'ansi256(1)', 'ansi256(9)'],
   ramp: ['#23d18b', '#0dbc79', '#f5f543', '#c8c810', '#cd3131', '#f14c4c'],
-  barTrack: '#5f5f5f',
+  barTrack: '#454b4f',
   thinking: 'claude',
-  // Each fade is the body at 53% over a dark background, the tail's end.
   scan: {
-    sending: { head: '#d97757', body: '#d97757', fade: '#7b4637' },
-    receiving: { head: '#23d18b', body: '#0dbc79', fade: '#0e6b4a' },
-    tool: { head: '#f5f543', body: '#c8c810', fade: '#727212' },
+    sending: { head: '#d97757', body: '#d97757', comet: true },
+    receiving: { head: '#23d18b', body: '#0dbc79', comet: true },
+    tool: { head: '#f5f543', body: '#c8c810', comet: true },
   },
 }
 const THEME_PALETTE: Palette = {
@@ -178,7 +181,7 @@ type Settings = { currency: string; usdRate: number; cacheTtlMinutes: number; re
 let settings: Settings = { currency: 'EUR', usdRate: 0.9, cacheTtlMinutes: 60, refreshPerSecond: HINT_REDRAWS_MAX, frameRate: 0, layout: 'scan' }
 // The display's refresh rate, read once per load: frameRate 0 animates at it.
 let displayHz = FRAMES_FALLBACK
-const frameMs = () => Math.round(1000 / (settings.frameRate || displayHz))
+const frameMs = () => Math.round(1000 / Math.min(CLIENT_TICKS_MAX, settings.frameRate || displayHz))
 
 // Set once a day: the ECB publishes one rate per working day.
 let exchange: { currency: string; rate: number; fetchedOn: string } | null = null
@@ -1082,8 +1085,8 @@ async function drawLine($: EngineInterface, e: RenderInput<'PromptHint' | 'Above
     return joinRuns(cells, '', 0)
   })()
   const phaseScan = session.phase === 'idle' ? null : c.scan[session.phase]
-  // A reply crosses the bar once a second at 80 t/s; thinking and a tool have no rate, so a steady pace.
-  const passes = session.phase === 'receiving' ? Math.max(0.2, tokensPerSecond / SCAN_TPS_PER_PASS) : session.phase === 'sending' ? 0.5 : 0.7
+  // A reply crosses the bar once a second at 40 t/s; thinking and a tool have no rate, so a steady pace.
+  const passes = session.phase === 'receiving' ? Math.max(0.4, tokensPerSecond / SCAN_TPS_PER_PASS) : session.phase === 'sending' ? 1 : 1.4
   // The scan runs in the terminal's Client; other surfaces draw the bar still.
   const barRow = settings.layout === 'scan' && Client && e.surface === 'terminal' ? (
     <Client key="hairline-bar" module="./bar.tsx" props={{ runs: barRuns, frameMs: frameMs(), ...(phaseScan ? { scan: { ...phaseScan, passes } } : {}) }} />

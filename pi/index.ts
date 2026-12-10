@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getSupportedThinkingLevels, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import { copyToClipboard, getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { isScrambling, lineText, newReadout, newGraph, scanPasses, scanStep, waitingText, setReadoutKind, readoutFrame, graphText, tickReadout, tickGraph } from './anim.ts'
+import { isScrambling, lineText, newReadout, newGraph, scanPasses, scanStep, SCAN_MAX_STEP_MS, waitingText, setReadoutKind, readoutFrame, graphText, tickReadout, tickGraph } from './anim.ts'
 import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, type Stats, toolArg, toolName, type Tool, trimSeparators, type View, worktreeOf } from './line.ts'
 
 const RATE_WINDOW_MS = 1_000
@@ -317,10 +317,16 @@ export default function hairline(pi: ExtensionAPI) {
   function startTimer(): void {
     if (timer || !requestRender) return
     const frameMs = Math.round(1000 / (settings.frameRate || displayHz))
+    let tickedAt = Date.now()
     timer = setInterval(() => {
+      // A busy event loop fires the timer late: the light moves by the time that really passed,
+      // at most SCAN_MAX_STEP_MS after a stall, as in claude/bar.tsx.
+      const now = Date.now()
+      const stepMs = Math.min(SCAN_MAX_STEP_MS, Math.max(frameMs, now - tickedAt))
+      tickedAt = now
       tickReadout(readout, readoutTarget(phase, readoutTps, tools).text.length)
       tickGraph(graph, frameMs, isStreaming ? tps : 0, phase === 'sending')
-      if (phase !== 'idle') scanAt = scanStep(scanAt, frameMs, scanPasses(phase, tps))
+      if (phase !== 'idle') scanAt = scanStep(scanAt, stepMs, scanPasses(phase, tps))
       redraw()
       if (!isAnimating() && timer) {
         clearInterval(timer)
