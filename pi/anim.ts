@@ -126,17 +126,16 @@ export function lineText(s: Graph, cells: number, isLive: boolean): string {
   return dotLine(samples, scale(samples, s.top, isLive))
 }
 
-// The scan layout's head, as in claude/bar.tsx: 2 cells in the head color, 4 in the body color, 6
-// dim. MAX_PASSES keeps a frame's step under 8 cells at 30 frames a second, so the head glides.
-export const SCAN_TAIL = 12
-export const SCAN_HEAD_CELLS = 2
-export const SCAN_BODY_CELLS = 6
-export const MAX_PASSES = 1.5
-const SCAN_TPS_PER_PASS = 80 // a reply at 80 t/s crosses the bar once a second
+// The scan layout's comet, as in claude/bar.tsx: a white-hot tip, the head, then the body fading
+// into the cells beneath over SCAN_TAIL cells.
+export const SCAN_TAIL = 22
+export const MAX_PASSES = 3
+export const SCAN_MAX_STEP_MS = 100
+const SCAN_TPS_PER_PASS = 40 // a reply at 40 t/s crosses the bar once a second
 
 // Crossings a second: a reply's follow its rate; thinking and a tool have none, so a steady pace.
 export function scanPasses(phase: string, tps: number): number {
-  return phase === 'receiving' ? Math.max(0.2, tps / SCAN_TPS_PER_PASS) : phase === 'sending' ? 0.5 : 0.7
+  return phase === 'receiving' ? Math.max(0.4, tps / SCAN_TPS_PER_PASS) : phase === 'sending' ? 1 : 1.4
 }
 
 export function scanStep(at: number, frameMs: number, passes: number): number {

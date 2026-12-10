@@ -1,5 +1,5 @@
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
-import { SCAN_BODY_CELLS, SCAN_HEAD_CELLS, SCAN_TAIL, SECONDS_WIDTH, sendingText } from './anim.ts'
+import { SCAN_TAIL, SECONDS_WIDTH, sendingText } from './anim.ts'
 
 // The footer as text. Pi hands every line to the terminal as is, so the colors are SGR codes for
 // the 16 palette slots: each person's terminal scheme picks the shades, as in Claude Code.
@@ -77,10 +77,25 @@ const C = {
 // the quiet track need colors of their own. Each fade is the body at 53% over a dark background.
 const BAR = {
   ramp: ['#23d18b', '#0dbc79', '#f5f543', '#c8c810', '#cd3131', '#f14c4c'],
-  marker: '#f2f2f2', track: '#5f5f5f',
-  receiving: { head: '#23d18b', body: '#0dbc79', fade: '#0e6b4a' },
-  tool: { head: '#f5f543', body: '#c8c810', fade: '#727212' },
+  marker: '#f2f2f2', track: '#454b4f',
+  // Thinking draws in Claude's spinner orange: the comet's fade needs a color Pi's thinking paint has not.
+  sending: { head: '#d97757', body: '#d97757' },
+  receiving: { head: '#23d18b', body: '#0dbc79' },
+  tool: { head: '#f5f543', body: '#c8c810' },
 } as const
+
+function mix(a: string, b: string, t: number): string {
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16)
+  return '#' + [0, 1, 2].map(i => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0')).join('')
+}
+
+// The comet, as in claude/bar.tsx: a white-hot tip, one cell in the head color, then the body color
+// fading into the cell beneath, so the light leaves no edge behind it.
+function cometColor(light: { head: string; body: string }, under: string, d: number): string {
+  if (d === 0) return mix(light.head, '#ffffff', 0.55)
+  if (d === 1) return light.head
+  return mix(light.body, under, ((d - 1) / (SCAN_TAIL - 1)) ** 1.3)
+}
 // Pi's thinking levels; "minimal" and "off" have no color of their own and draw dim.
 const EFFORT_COLORS: Record<string, number> = { low: 4, medium: 5, high: 13, xhigh: 1, max: 9 }
 
@@ -390,7 +405,7 @@ function scanBar(v: View, width: number): string {
   const pct = v.context?.percent ?? null
   const filled = pct === null ? 0 : Math.round((Math.min(pct, 100) / 100) * width)
   const marker = v.compactAt === null ? -1 : Math.floor((v.compactAt / 100) * width)
-  type Cell = { ch: string; style: Style; isText?: boolean; isMark?: boolean; isThinking?: boolean }
+  type Cell = { ch: string; style: Style & { color?: string }; isText?: boolean; isMark?: boolean }
   const cells: Cell[] = Array.from({ length: width }, (_, i) => {
     const color = rampColor(((i + 0.5) / width) * 100, v.compactAt)
     if (i === marker && i < width - 1) return { ch: '┃', style: { color: i < filled ? color : BAR.marker }, isMark: true }
@@ -403,18 +418,12 @@ function scanBar(v: View, width: number): string {
   }
   if (v.layout === 'scan' && v.phase !== 'idle') {
     const head = Math.floor((v.scanAt % 1) * (width + SCAN_TAIL))
-    const colors = v.phase === 'receiving' ? BAR.receiving : BAR.tool
+    const light = BAR[v.phase]
     cells.forEach((cell, i) => {
       const d = head - i
-      // Dim on a fill slot turns it gray in many terminals, so cells outside the head keep their style.
-      // The auto-compact mark keeps its glyph and only takes the light's color, undimmed.
+      // The auto-compact mark keeps its glyph under the light and takes its color.
       if (cell.isText || d < 0 || d >= SCAN_TAIL) return
-      const isThinking = v.phase === 'sending'
-      const color = d < SCAN_HEAD_CELLS ? colors.head : colors.body
-      // Pi's thinking paint has no fade of its own, so its tail's end draws dim.
-      cells[i] = cell.isMark ? { ch: '┃', style: { color }, isMark: true, isThinking }
-        : d < SCAN_BODY_CELLS ? { ch: '━', style: { color }, isThinking }
-        : { ch: '━', style: isThinking ? { color, dim: true } : { color: colors.fade }, isThinking }
+      cells[i] = { ch: cell.isMark ? '┃' : '━', style: { color: cometColor(light, cell.style.color!, d) }, isMark: cell.isMark }
     })
   }
   let out = ''
@@ -423,10 +432,10 @@ function scanBar(v: View, width: number): string {
   let last: Cell | null = null
   const flush = () => {
     if (!run || !last) return
-    out += last.isThinking ? thinkingPaint(v, run, !!last.style.dim) : paint(run, last.style)
+    out += paint(run, last.style)
   }
   for (const cell of cells) {
-    const k = JSON.stringify([cell.style, !!cell.isThinking])
+    const k = JSON.stringify(cell.style)
     if (k !== key) { flush(); run = ''; key = k; last = cell }
     run += cell.ch
   }

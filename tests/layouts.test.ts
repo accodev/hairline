@@ -100,6 +100,24 @@ test('the auto-compact mark stays on the bar under the scan and takes the light\
   expect(scanCells(runs, scan, at(20))[7]).toEqual({ text: '┃', color: 'ansi256(15)', dim: false })
 })
 
+test('the comet: a white-hot tip, the head, then the body fading into the cells beneath', () => {
+  const runs: BarRun[] = [{ glyph: '━', color: '#0dbc79', text: '━━━━' }, { glyph: '─', color: '#454b4f', text: '───' }, { glyph: '┃', color: '#f2f2f2', text: '┃' }, { glyph: '─', color: '#454b4f', text: '─'.repeat(32) }]
+  const scan = { head: '#23d18b', body: '#0dbc79', comet: true, passes: 1 }
+  // 40 cells and a 22-cell tail: the head is on cell h at (h + 0.5) / 62.
+  const at = (h: number) => (h + 0.5) / 62
+  for (let h = 0; h < 62; h++) expect(scanCells(runs, scan, at(h))[7]!.text).toBe('┃')
+  const cells = scanCells(runs, scan, at(30))
+  expect(cells[30]).toEqual({ text: '━', color: '#9ceacb', dim: false })
+  expect(cells[29]).toEqual({ text: '━', color: '#23d18b', dim: false })
+  // The last cell of the tail is nearly the track; past it, the track itself.
+  expect(cells[9]!.color).not.toBe('#0dbc79')
+  expect(cells[8]).toEqual({ text: '─', color: '#454b4f', dim: false })
+  // The mark fades back into its own white.
+  expect(scanCells(runs, scan, at(7))[7]).toEqual({ text: '┃', color: '#9ceacb', dim: false })
+  expect(scanCells(runs, scan, at(28))[7]!.color).not.toBe('#f2f2f2')
+  expect(scanCells(runs, scan, at(29))[7]).toEqual({ text: '┃', color: '#f2f2f2', dim: false })
+})
+
 // The bar's text: its glyph runs and the percent on it.
 async function barText(tree: () => Promise<Node>): Promise<string> {
   return texts(await tree()).filter(t => /^[━─┃ \d%]+$/.test(t.text) && /[━─┃]/.test(t.text) || /^ \d+% $/.test(t.text)).map(t => t.text).join('')
@@ -149,15 +167,24 @@ test('scan: one bar and one row; the bar lights up while a turn runs, in the pha
   const stream = start()
   const first = stream.next()
   await ui.advance(600)
+  // The comet's head, or its white-hot tip, in the phase color: looked for over a few frames, since
+  // it may be past the bar's end or under the percent at any one of them.
+  const lit = async (head: string, tip: string) => {
+    for (let i = 0; i < 60; i++) {
+      if (texts(await tree()).some(t => (t.color === head || t.color === tip) && /━/.test(t.text))) return true
+      await ui.advance(16)
+    }
+    return false
+  }
   // Thinking: the head in Claude's spinner orange.
-  expect(texts(await tree()).some(t => t.color === '#d97757' && /━/.test(t.text))).toBe(true)
+  expect(await lit('#d97757', '#eec2b3')).toBe(true)
   release()
   await first
   await ui.advance(400)
-  expect(texts(await tree()).some(t => t.color === '#23d18b' && /━/.test(t.text))).toBe(true)
+  expect(await lit('#23d18b', '#9ceacb')).toBe(true)
   while (!(await stream.next()).done) {}
   await ui.advance(500)
-  expect(texts(await tree()).some(t => t.color === '#f5f543' && /━/.test(t.text))).toBe(true)
+  expect(await lit('#f5f543', '#fbfbaa')).toBe(true)
 
   // The limits open the ledger: the token split has no place on this row.
   await ui.press({ key: 'hairline-ledger-5h' })
