@@ -86,6 +86,20 @@ test('the scan head crosses the whole bar in 3 steps and leaves the percent alon
   expect(early.slice(4, 9).map(c => c.text).join('')).toBe(' 41% ')
 })
 
+test('the auto-compact mark stays on the bar under the scan and takes the light\'s color', () => {
+  const runs: BarRun[] = [{ glyph: '━', color: 'ansi256(2)', text: '━━━━' }, { glyph: '─', color: '', text: '───' }, { glyph: '┃', color: 'ansi256(15)', text: '┃' }, { glyph: '─', color: '', text: '─────' }]
+  const scan = { head: 'ansi256(10)', body: 'ansi256(2)', passes: 1 }
+  // 13 cells and a 12-cell tail: the head is on cell h at (h + 0.5) / 25.
+  const at = (h: number) => (h + 0.5) / 25
+  for (let h = 0; h < 25; h++) expect(scanCells(runs, scan, at(h))[7]!.text).toBe('┃')
+  expect(scanCells(runs, scan, at(7))[7]).toEqual({ text: '┃', color: 'ansi256(10)', dim: false })
+  // In the dim end of the tail the mark keeps the body color at full strength.
+  expect(scanCells(runs, scan, at(15))[7]).toEqual({ text: '┃', color: 'ansi256(2)', dim: false })
+  expect(scanCells(runs, scan, at(15))[6]).toEqual({ text: '━', color: 'ansi256(2)', dim: true })
+  // Past the tail it is the mark again, in its own color.
+  expect(scanCells(runs, scan, at(20))[7]).toEqual({ text: '┃', color: 'ansi256(15)', dim: false })
+})
+
 // The bar's text: its glyph runs and the percent on it.
 async function barText(tree: () => Promise<Node>): Promise<string> {
   return texts(await tree()).filter(t => /^[━─┃ \d%]+$/.test(t.text) && /[━─┃]/.test(t.text) || /^ \d+% $/.test(t.text)).map(t => t.text).join('')

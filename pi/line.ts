@@ -382,10 +382,10 @@ function scanBar(v: View, width: number): string {
   const pct = v.context?.percent ?? null
   const filled = pct === null ? 0 : Math.round((Math.min(pct, 100) / 100) * width)
   const marker = v.compactAt === null ? -1 : Math.floor((v.compactAt / 100) * width)
-  type Cell = { ch: string; style: Style; isText?: boolean; isThinking?: boolean }
+  type Cell = { ch: string; style: Style; isText?: boolean; isMark?: boolean; isThinking?: boolean }
   const cells: Cell[] = Array.from({ length: width }, (_, i) => {
     const color = rampColor(((i + 0.5) / width) * 100, v.compactAt)
-    if (i === marker && i < width - 1) return { ch: '┃', style: { color: i < filled ? color : C.marker } }
+    if (i === marker && i < width - 1) return { ch: '┃', style: { color: i < filled ? color : C.marker }, isMark: true }
     // The track is dim text: slot 8 vanishes on translucent and dark backgrounds.
     return i < filled ? { ch: '━', style: { color } } : { ch: '─', style: { dim: true } }
   })
@@ -400,7 +400,12 @@ function scanBar(v: View, width: number): string {
     cells.forEach((cell, i) => {
       const d = head - i
       // Dim on a fill slot turns it gray in many terminals, so cells outside the head keep their style.
-      if (!cell.isText && d >= 0 && d < SCAN_TAIL) cells[i] = { ch: '━', style: { color: d < SCAN_HEAD_CELLS ? colors[0] : colors[1], dim: d >= SCAN_BODY_CELLS }, isThinking: v.phase === 'sending' }
+      // The auto-compact mark keeps its glyph and only takes the light's color, undimmed.
+      if (cell.isText || d < 0 || d >= SCAN_TAIL) return
+      const color = d < SCAN_HEAD_CELLS ? colors[0] : colors[1]
+      cells[i] = cell.isMark
+        ? { ch: '┃', style: { color }, isMark: true, isThinking: v.phase === 'sending' }
+        : { ch: '━', style: { color, dim: d >= SCAN_BODY_CELLS }, isThinking: v.phase === 'sending' }
     })
   }
   let out = ''
