@@ -78,25 +78,35 @@ export const EXTRA_SHOWN_FROM = 95 // percent of the 5h or 7d window
 const EXTRA_RETRY_MS = 600_000
 
 // Terminal slots 0-15 (ansi256(n), n < 16) take each person's color scheme. Other surfaces get
-// Claude Code theme keys, which follow the light or dark theme.
+// Claude Code theme keys, which follow the light or dark theme. The context bar on the terminal is
+// the exception: it draws in fixed colors, because the terminal paints every dim cell one flat gray
+// and 16 slots have no fade, so the light's tail and the quiet track need colors of their own.
 type Palette = {
   ok: string; warn: string; bad: string; folder: string; branch: string; track: string; marker: string
   effort: readonly string[]; ramp: readonly string[]
-  // The scan's head and body per phase. Thinking takes Claude's own spinner color, the theme key
-  // claude, so the bar thinks in the color Claude Code thinks in; 16 slots have no orange.
-  thinking: string; scan: Record<'sending' | 'receiving' | 'tool', { head: string; body: string }>
+  barTrack: string // the context bar's empty track; '' draws dim
+  // The scan's head, body and the tail's faded end per phase; no fade draws the end dim. Thinking
+  // takes Claude's own spinner color, so the bar thinks in the color Claude Code thinks in.
+  thinking: string; scan: Record<'sending' | 'receiving' | 'tool', { head: string; body: string; fade?: string }>
 }
 const TERMINAL_PALETTE: Palette = {
-  ok: 'ansi256(2)', warn: 'ansi256(3)', bad: 'ansi256(1)', folder: 'ansi256(4)', branch: 'ansi256(5)', track: 'ansi256(8)', marker: 'ansi256(15)',
+  ok: 'ansi256(2)', warn: 'ansi256(3)', bad: 'ansi256(1)', folder: 'ansi256(4)', branch: 'ansi256(5)', track: 'ansi256(8)', marker: '#f2f2f2',
   effort: ['ansi256(4)', 'ansi256(5)', 'ansi256(13)', 'ansi256(1)', 'ansi256(9)'],
-  ramp: ['ansi256(10)', 'ansi256(2)', 'ansi256(11)', 'ansi256(3)', 'ansi256(1)', 'ansi256(9)'],
+  ramp: ['#23d18b', '#0dbc79', '#f5f543', '#c8c810', '#cd3131', '#f14c4c'],
+  barTrack: '#5f5f5f',
   thinking: 'claude',
-  scan: { sending: { head: 'claude', body: 'claude' }, receiving: { head: 'ansi256(10)', body: 'ansi256(2)' }, tool: { head: 'ansi256(11)', body: 'ansi256(3)' } },
+  // Each fade is the body at 53% over a dark background, the tail's end.
+  scan: {
+    sending: { head: '#d97757', body: '#d97757', fade: '#7b4637' },
+    receiving: { head: '#23d18b', body: '#0dbc79', fade: '#0e6b4a' },
+    tool: { head: '#f5f543', body: '#c8c810', fade: '#727212' },
+  },
 }
 const THEME_PALETTE: Palette = {
   ok: 'success', warn: 'warning', bad: 'error', folder: 'suggestion', branch: 'merged', track: 'subtle', marker: 'text',
   effort: ['suggestion', 'merged', 'warning', 'error', 'error'],
   ramp: ['success', 'success', 'warning', 'warning', 'error', 'error'],
+  barTrack: '',
   thinking: 'claude',
   scan: { sending: { head: 'claude', body: 'claude' }, receiving: { head: 'success', body: 'success' }, tool: { head: 'warning', body: 'warning' } },
 }
@@ -1043,7 +1053,7 @@ async function drawLine($: EngineInterface, e: RenderInput<'PromptHint' | 'Above
     const isMarker = i === contextBarMarker && i < contextBarCells - 1
     const glyph = isMarker ? '┃' : isFilled ? '━' : '─'
     // The track is dim text: slot 8 vanishes on translucent and dark backgrounds.
-    const color = isMarker ? (isFilled ? ramp : c.marker) : isFilled ? ramp : ''
+    const color = isMarker ? (isFilled ? ramp : c.marker) : isFilled ? ramp : c.barTrack
     const last = contextBarRuns[contextBarRuns.length - 1]
     if (last && last.glyph === glyph && last.color === color) last.text += glyph
     else contextBarRuns.push({ glyph, color, text: glyph })

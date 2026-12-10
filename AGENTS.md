@@ -41,7 +41,7 @@ CI runs both on the Claude Code build in `.github/tools/test/package.json` (2.1.
 - No `import()`, `require`, Node or DOM. Use `$.process`, `$.http`, `$.store` and `$.clock`.
 - `/reload-plugins` resets module state without `session.start`, so the first render calls `load($)`.
 - Animate in Client modules. Hint-line redraws stop at 30 a second, the surface clock does not.
-- Colors come from `ansi256(n)` with n below 16 on the terminal, or theme keys elsewhere. Never hex.
+- Colors come from `ansi256(n)` with n below 16 on the terminal, or theme keys elsewhere. Never hex, except the context bar on the terminal: the terminal paints every dim cell one flat gray and 16 slots have no fade, so the bar draws in the fixed colors of the approved mockup (`TERMINAL_PALETTE` ramp, marker, barTrack and scan in `claude/register.tsx`, `BAR` in `pi/line.ts`). Keep the two in step.
 
 ## Pi
 

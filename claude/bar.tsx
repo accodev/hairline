@@ -6,12 +6,12 @@ import type { ClientModule } from 'claude-code'
 // An empty color is dim default text: palette slot 8 vanishes on dark backgrounds.
 export type BarRun = { glyph: string; color: string; text: string }
 // While a turn runs: the head's colors and how many times a second it crosses the bar.
-export type BarScan = { head: string; body: string; passes: number }
+export type BarScan = { head: string; body: string; fade?: string; passes: number }
 export type BarProps = { runs: BarRun[]; scan?: BarScan; frameMs: number }
 type Drawn = { text: string; color: string; dim: boolean }
 type Anim = { at: number } // passes done; the fraction is the head's place
 
-// The terminal has no fades: 2 cells in the head color, 4 in the body color, 6 dim. At 30 frames
+// 2 cells in the head color, 4 in the body color, 6 in the fade, or dim where the palette has none. At 30 frames
 // a second, MAX_PASSES keeps a frame's step under 8 cells, so the head glides and does not jump.
 const HEAD = 2
 const BODY = 6
@@ -31,7 +31,9 @@ export function scanCells(runs: BarRun[], scan: BarScan | undefined, at: number)
     const d = head - i
     if (!scan || cell.isText || d < 0 || d >= TAIL) return { text: cell.ch, color: cell.color, dim: !cell.color }
     const color = d < HEAD ? scan.head : scan.body
-    return cell.isMark ? { text: MARK, color, dim: false } : { text: '━', color, dim: d >= BODY }
+    if (cell.isMark) return { text: MARK, color, dim: false }
+    if (d < BODY) return { text: '━', color, dim: false }
+    return scan.fade ? { text: '━', color: scan.fade, dim: false } : { text: '━', color, dim: true }
   })
 }
 

@@ -149,15 +149,15 @@ test('scan: one bar and one row; the bar lights up while a turn runs, in the pha
   const stream = start()
   const first = stream.next()
   await ui.advance(600)
-  // Thinking: the head in Claude's own spinner color.
-  expect(texts(await tree()).some(t => t.color === 'claude' && /━/.test(t.text))).toBe(true)
+  // Thinking: the head in Claude's spinner orange.
+  expect(texts(await tree()).some(t => t.color === '#d97757' && /━/.test(t.text))).toBe(true)
   release()
   await first
   await ui.advance(400)
-  expect(texts(await tree()).some(t => t.color === 'ansi256(10)' && /━/.test(t.text))).toBe(true)
+  expect(texts(await tree()).some(t => t.color === '#23d18b' && /━/.test(t.text))).toBe(true)
   while (!(await stream.next()).done) {}
   await ui.advance(500)
-  expect(texts(await tree()).some(t => t.color === 'ansi256(11)' && /━/.test(t.text))).toBe(true)
+  expect(texts(await tree()).some(t => t.color === '#f5f543' && /━/.test(t.text))).toBe(true)
 
   // The limits open the ledger: the token split has no place on this row.
   await ui.press({ key: 'hairline-ledger-5h' })
