@@ -232,6 +232,15 @@ test('sending waits with a scan; a stream fills the graph from the bottom', () =
   assert.match(graphText(g, true, false), /^[⣀⣤⣶⣿]{4}$/)
 })
 
+test('scan: the auto-compact mark stays on the bar under the head and takes its color', () => {
+  // 96 cells and a 12-cell tail: the head is on cell h at (h + 0.5) / 108; the mark at 37% is cell 35.
+  const bar = (h: number) => drawFooter(view({ layout: 'scan', phase: 'receiving', scanAt: (h + 0.5) / 108, context: { tokens: 300_000, contextWindow: 1_000_000, percent: 30 }, compactAt: 37 }), 96).lines[0]!
+  for (let h = 0; h < 108; h++) assert.equal([...plain(bar(h))][35], '┃')
+  assert.match(bar(35), new RegExp(`${chr}\\[92m┃`))
+  // In the dim end of the tail the mark keeps the body color at full strength.
+  assert.match(bar(43), new RegExp(`${chr}\\[32m┃`))
+})
+
 test('scan: one bar with the percent at the fill edge, one row, and a head in the phase color', () => {
   const limits = [{ kind: 'five_hour', percentUsed: 34 }, { kind: 'seven_day', percentUsed: 58 }]
   const base = { layout: 'scan' as const, limits, context: { tokens: 410_000, contextWindow: 1_000_000, percent: 41 }, compactAt: 80 }

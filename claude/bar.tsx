@@ -15,19 +15,23 @@ type Anim = { at: number } // passes done; the fraction is the head's place
 // a second, MAX_PASSES keeps a frame's step under 8 cells, so the head glides and does not jump.
 const HEAD = 2
 const BODY = 6
+const MARK = '┃'
 const TAIL = 12
 export const MAX_PASSES = 1.5
 
 // The cells as the bar draws them at `at` passes: every cell as given but the head's. Dim color
 // on a fill slot turns it gray in many terminals, so the fill keeps its color under the scan.
-// The head and its tail are heavy on the track too, so it shows at any context size.
+// The head and its tail are heavy on the track too, so it shows at any context size. The
+// auto-compact mark keeps its glyph under the head and only takes the light's color, undimmed,
+// so the compaction point never leaves the bar.
 export function scanCells(runs: BarRun[], scan: BarScan | undefined, at: number): Drawn[] {
-  const cells = runs.flatMap(run => Array.from(run.text, ch => ({ ch, color: run.color, isText: run.glyph === 'text' })))
+  const cells = runs.flatMap(run => Array.from(run.text, ch => ({ ch, color: run.color, isText: run.glyph === 'text', isMark: run.glyph === MARK })))
   const head = Math.floor((at % 1) * (cells.length + TAIL))
   return cells.map((cell, i) => {
     const d = head - i
     if (!scan || cell.isText || d < 0 || d >= TAIL) return { text: cell.ch, color: cell.color, dim: !cell.color }
-    return { text: '━', color: d < HEAD ? scan.head : scan.body, dim: d >= BODY }
+    const color = d < HEAD ? scan.head : scan.body
+    return cell.isMark ? { text: MARK, color, dim: false } : { text: '━', color, dim: d >= BODY }
   })
 }
 
