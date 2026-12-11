@@ -277,9 +277,9 @@ function rampColor(c: Palette, pct: number, compactAt: number | null): string {
 }
 
 // /context measures against these tuned windows while autoCompactWindow is unset or "auto", but
-// the plugin API (Claude Code 2.1.341) reports the model's own limit there, with source model-default.
+// the plugin API (Claude Code 2.1.345, anthropics/claude-code#116400) reports the model's own limit there, with source model-default.
 // Once the API sends the tuned window, rawMaxTokens drops below the window and this stops applying.
-const TUNED_WINDOWS: [RegExp, number][] = [[/^claude-(opus-5-5|sonnet-5-5|fable-5-2)/, 400_000]]
+const TUNED_WINDOWS: [RegExp, number][] = [[/^claude-(opus-5-5|sonnet-5-5|fable-5-2|haiku-5-5)/, 400_000]]
 
 // The breakdown comes from the local /context estimate, which costs no API request.
 async function readBreakdown($: EngineInterface): Promise<void> {

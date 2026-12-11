@@ -1,6 +1,6 @@
 {
   "name": "@accodev/hairline",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A status line for Claude Code and Pi.",
   "license": "MIT",
   "type": "module",
