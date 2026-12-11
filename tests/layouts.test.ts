@@ -135,8 +135,14 @@ test('a fresh session fills the bar from the estimate and marks compaction at th
   expect(bar.indexOf('┃')).toBe(Math.floor(0.367 * (COLUMNS - 4)))
 })
 
-test('the mark follows the window the API reports when it names one, or a model with no tuned window', { options: { layout: 'scan' } }, async ($, on) => {
+test('Haiku 5.5 compacts at the tuned window too', { options: { layout: 'scan' } }, async ($, on) => {
   const { ui, tree } = await mount($, on, FRESH({ model: 'claude-haiku-5-5' }))
+  await ui.advance(3_000)
+  expect((await barText(tree)).indexOf('┃')).toBe(Math.floor(0.367 * (COLUMNS - 4)))
+})
+
+test('the mark follows the window the API reports when it names one, or a model with no tuned window', { options: { layout: 'scan' } }, async ($, on) => {
+  const { ui, tree } = await mount($, on, FRESH({ model: 'claude-opus-4-1' }))
   await ui.advance(3_000)
   expect((await barText(tree)).indexOf('┃')).toBe(Math.floor(0.967 * (COLUMNS - 4)))
 })
