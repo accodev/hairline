@@ -117,6 +117,39 @@ test('draws workspace, context, limits, model and a copyable session id', { opti
   expect(await working.find({ type: 'Text', text: 'market-it' })).toBeDefined()
 })
 
+// One /hairline, its words the same as Pi's.
+test('/hairline shows or hides the ledger, id copies the session id, fonts looks for a Nerd Font again', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.store(on, { sessions: [{ sessionId: SESSION_ID, stats: { input: 10, write: 1_000, read: 0, output: 500, main: 1_510, sub: 0, turns: 1, activeMs: 60_000, costStart: 0 } }] })
+  const copied: string[] = []
+  on('session.start', () => ({ cwd: 'C:/code/hairline' }))
+  on('session.cwd', () => ({ value: 'C:/code/hairline' }))
+  on('session.usage', () => ({ value: { startedAt: Date.now(), cost: { usd: 1 }, context: { tokens: 1_000, window: 200_000, percent: 1 }, rateLimits: [] } }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.id', () => ({ value: SESSION_ID }))
+  on('config.list', () => ({ value: [] }))
+  on('ui.copy', ($, e) => (copied.push(e.text), { value: { isCopied: true } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'Maple Mono NF\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['hint' in e.props ? e.props.hint : ''] }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: 'C:/code/hairline' })
+  const ui = await $.ui.mount({ ...HINT, surface: 'terminal' })
+  const run = async (args: string) => {
+    const result = await $.command.run({ command: 'hairline', args })
+    await clock.settle() // the line redraws on its next tick
+    return result
+  }
+
+  expect((await run('')).text).toBe('ledger shown')
+  expect(await ui.find({ type: 'Text', text: /^cost/ })).toBeDefined()
+  expect((await run('')).text).toBe('ledger hidden')
+  expect(await ui.find({ type: 'Text', text: /^cost/ })).toBeUndefined()
+  expect((await run('id')).text).toBe(`session id copied: ${SESSION_ID}`)
+  expect(copied).toEqual([SESSION_ID])
+  expect((await run(' Fonts ')).text).toBe('Nerd Font found: the line shows its glyphs.')
+  expect((await run('nope')).text).toMatch(/^Usage: \/hairline shows or hides the ledger, \/hairline id copies the session ID, \/hairline fonts/)
+  await ui.unmount()
+})
+
 test('a worktree shows the repository name, then the worktree and the branch', async ($, on) => {
   const clock = mock.clock(on)
   const top = 'C:/code/hairline/.claude/worktrees/extra-usage'

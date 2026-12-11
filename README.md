@@ -72,19 +72,23 @@ pi install npm:@accodev/hairline
 
 Run `/reload` in an open session to load it. hairline replaces Pi's footer and keeps other extensions' status texts on a line below it.
 
-In Pi's fullscreen mode, the default `tuiMode`, the line takes the same clicks as in Claude Code. The part under the pointer is underlined. Pi's regular mode leaves the mouse to the terminal, so commands stand in for the clicks:
-
-| Command | Effect |
-|---|---|
-| `/hairline` | Shows or hides the ledger. |
-| `/hairline-id` | Copies the session ID. |
-| `/hairline-fonts` | Looks for a Nerd Font again. |
+In Pi's fullscreen mode, the default `tuiMode`, the line takes the same clicks as in Claude Code. The part under the pointer is underlined. Pi's regular mode leaves the mouse to the terminal, so `/hairline` stands in for the clicks. See [Command](#command).
 
 The model picker offers the session's scoped models, or every model with a key. Pi's thinking level takes the place of effort, and Pi's own `/model`, `Ctrl+P` and `Shift+Tab` still work.
 
 The 5h and 7d limits come from the headers of Anthropic subscription responses, so other providers show none. The extra usage spend needs Pi's Anthropic login through `/login`.
 
 The speed shows from the first streamed chunk. The ledger has no subagent share, because Pi subagents run as separate sessions. hairline keeps its own state in `~/.pi/agent/hairline.json`.
+
+## Command
+
+hairline has one slash command, `/hairline`, the same in Claude Code and Pi:
+
+| Command | Effect |
+|---|---|
+| `/hairline` | Shows or hides the ledger. |
+| `/hairline id` | Copies the session ID. |
+| `/hairline fonts` | Looks for a Nerd Font again. |
 
 ## Settings
 
@@ -101,7 +105,7 @@ Claude Code keeps them in `settings.json`, under `pluginConfigs["hairline@hairli
 
 ## Fonts and the desktop app
 
-In the terminal, the tool glyph comes from a Nerd Font when one is installed. Without one, its place stays blank. hairline looks for a font once and keeps the answer, so run `/hairline-fonts` after you install or remove one.
+In the terminal, the tool glyph comes from a Nerd Font when one is installed. Without one, its place stays blank. hairline looks for a font once and keeps the answer, so run `/hairline fonts` after you install or remove one.
 
 In the Claude desktop app, hairline draws in the band above the prompt. It leaves out the folder, the branch, the model and the effort, which the app shows already. The tool glyph is an emoji there.
 

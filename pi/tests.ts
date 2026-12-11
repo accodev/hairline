@@ -309,6 +309,7 @@ test('the extension draws the footer from Pi events', async () => {
   hairline(pi as never)
   const usage = { input: 1_000, output: 500, cacheRead: 9_000, cacheWrite: 2_000, totalTokens: 12_500, cost: { total: 0.25 } }
   const entries: unknown[] = []
+  const notices: string[] = []
   let footer: { render(width: number): string[]; dispose(): void; handleMouse(e: object): unknown } | null = null
   const ctx = {
     cwd: join(repo, 'src'),
@@ -322,7 +323,7 @@ test('the extension draws the footer from Pi events', async () => {
       setFooter: (factory: (tui: unknown, theme: unknown, data: unknown) => typeof footer) => {
         footer = factory({ requestRender() {} }, {}, { getGitBranch: () => 'feat/pi', getExtensionStatuses: () => new Map(), onBranchChange: () => () => {} })
       },
-      notify() {},
+      notify: (text: string) => { notices.push(text) },
       onTerminalInput: () => () => {},
     },
   }
@@ -370,6 +371,20 @@ test('the extension draws the footer from Pi events', async () => {
   await click('high', 1)
   await click('low', 2)
   assert.equal(thinking, 'low')
+
+  // One /hairline, its words the same as in Claude Code.
+  assert.deepEqual([...commands.keys()], ['hairline'])
+  const run = (args: string) => commands.get('hairline')!.handler(args, ctx)
+  await run('')
+  assert.match(footer!.render(160).map(plain)[2]!, /cost {4}\$0\.25/)
+  await run('')
+  assert.equal(footer!.render(160).length, 2)
+  await run('id')
+  assert.match(notices.at(-1)!, /^session id( copied)?: 02c6e8dd-64d4$/)
+  await run('fonts')
+  assert.match(notices.at(-1)!, /Nerd Font found/)
+  await run('nope')
+  assert.match(notices.at(-1)!, /^Usage: \/hairline shows or hides the ledger, \/hairline id copies the session ID, \/hairline fonts/)
   footer!.dispose()
   await emit('session_shutdown', { reason: 'quit' })
 })
