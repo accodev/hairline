@@ -492,21 +492,18 @@ export default function hairline(pi: ExtensionAPI) {
     }
   }
 
+  // The same words as Claude Code's /hairline.
   pi.registerCommand('hairline', {
-    description: 'Show or hide the hairline ledger; in fullscreen mode, a click on the token split does too',
-    handler: async () => setOpen('ledger'),
-  })
-
-  pi.registerCommand('hairline-fonts', {
-    description: 'Look for a Nerd Font again, after installing or removing one',
-    handler: async (_args, c) => {
-      c.ui.notify((await readNerdFont(true)) ? 'Nerd Font found: the line shows its glyphs.' : 'No Nerd Font found: the line shows no glyphs.', 'info')
+    description: 'Show or hide the ledger; id copies the session ID, fonts looks for a Nerd Font again',
+    getArgumentCompletions: prefix => ['id', 'fonts'].filter(word => word.startsWith(prefix)).map(word => ({ value: word, label: word })),
+    handler: async (args, c) => {
+      switch (args.trim().toLowerCase()) {
+        case '': return setOpen('ledger')
+        case 'id': return copySessionId(c)
+        case 'fonts': return c.ui.notify((await readNerdFont(true)) ? 'Nerd Font found: the line shows its glyphs.' : 'No Nerd Font found: the line shows no glyphs.', 'info')
+        default: return c.ui.notify('Usage: /hairline shows or hides the ledger, /hairline id copies the session ID, /hairline fonts looks for a Nerd Font again.', 'warning')
+      }
     },
-  })
-
-  pi.registerCommand('hairline-id', {
-    description: 'Copy the session ID',
-    handler: async (_args, c) => copySessionId(c),
   })
 
   pi.on('session_start', async (_e, c) => {

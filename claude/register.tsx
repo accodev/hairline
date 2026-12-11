@@ -661,7 +661,7 @@ async function readWorkspace($: EngineInterface): Promise<void> {
 
 const NERD_FONT_KEY = 'nerdFont'
 
-// Fonts are looked for once; /hairline-fonts looks again after one is installed or removed.
+// Fonts are looked for once; /hairline fonts looks again after one is installed or removed.
 async function readNerdFont($: EngineInterface, isFresh = false): Promise<boolean> {
   const cached = isFresh ? undefined : await $.store.get(NERD_FONT_KEY).catch(() => undefined)
   const found = typeof cached === 'boolean' ? cached : await findNerdFont($)
@@ -714,7 +714,7 @@ async function readIdle($: EngineInterface): Promise<void> {
 async function load($: EngineInterface): Promise<void> {
   loaded = true
   startTimer($)
-  void $.command.register({ name: 'hairline-fonts', description: 'Look for a Nerd Font again, after installing or removing one' }).catch(() => {})
+  void $.command.register({ name: 'hairline', description: COMMAND_DESCRIPTION, argumentHint: '[id|fonts]' }).catch(() => {})
   void readExchange($)
   void readExtra($)
   void readBreakdown($)
@@ -746,10 +746,25 @@ async function load($: EngineInterface): Promise<void> {
   redraw($)
 }
 
-async function copySessionId($: EngineInterface, surface: RenderSurface): Promise<void> {
+async function copySessionId($: EngineInterface, surface?: RenderSurface): Promise<string> {
   const sessionId = await $.session.id()
   const r = await $.ui.copy({ text: sessionId, surface })
-  $.ui.toast(r.isCopied ? `session id copied: ${sessionId}` : `session id: ${sessionId}`)
+  return r.isCopied ? `session id copied: ${sessionId}` : `session id: ${sessionId}`
+}
+
+// One command for every agent hairline runs in: Pi's /hairline takes the same words.
+export const COMMAND_DESCRIPTION = 'Show or hide the ledger; id copies the session ID, fonts looks for a Nerd Font again'
+export const COMMAND_USAGE = 'Usage: /hairline shows or hides the ledger, /hairline id copies the session ID, /hairline fonts looks for a Nerd Font again.'
+
+async function runCommand($: EngineInterface, args: string): Promise<string> {
+  switch (args.trim().toLowerCase()) {
+    case '':
+      toggle($, 'ledger')
+      return open === 'ledger' ? 'ledger shown' : 'ledger hidden'
+    case 'id': return copySessionId($)
+    case 'fonts': return (await readNerdFont($, true)) ? 'Nerd Font found: the line shows its glyphs.' : 'No Nerd Font found: the line shows no glyphs.'
+    default: return COMMAND_USAGE
+  }
 }
 
 // The desktop app sets text in a proportional font, where the line's glyphs and figures drift.
@@ -1016,7 +1031,7 @@ async function drawLine($: EngineInterface, e: RenderInput<'PromptHint' | 'Above
       key="hairline-session-id"
       label={sessionId.slice(0, 8)}
       plain
-      onPress={press => copySessionId($, press.surface)}
+      onPress={press => copySessionId($, press.surface).then(text => $.ui.toast(text))}
     >
       <Text color={c.track} dimColor>{sessionId.slice(0, 8)}</Text>
     </Button>
@@ -1229,9 +1244,7 @@ async function drawLine($: EngineInterface, e: RenderInput<'PromptHint' | 'Above
 
 export const register: Register = (on, options) => {
   settings = readSettings(options)
-  on('command.run', { command: 'hairline-fonts' }, async $ => ({
-    text: (await readNerdFont($, true)) ? 'Nerd Font found: the line shows its glyphs.' : 'No Nerd Font found: the line shows no glyphs.',
-  }))
+  on('command.run', { command: 'hairline' }, async ($, e) => ({ text: await runCommand($, e.args), isTextDisplayOnly: true }))
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -1361,7 +1374,7 @@ export const register: Register = (on, options) => {
   // Clicks on the desktop app's chips (claude/chip.tsx), which stand in for the terminal's Buttons.
   on('ui.message', async ($, e, next) => {
     if (e.element === 'hairline-token-split') toggle($, 'ledger')
-    else if (e.element === 'hairline-session-id') await copySessionId($, e.surface)
+    else if (e.element === 'hairline-session-id') $.ui.toast(await copySessionId($, e.surface))
     return next(e)
   })
 
