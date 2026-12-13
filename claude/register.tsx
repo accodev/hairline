@@ -1428,7 +1428,8 @@ export const register: Register = (on, options) => {
     const report = session.turnReports.findLast(r => r.ms === e.props.durationMs)
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
-    return <Box flexDirection="row">{drawn}<Text dimColor>{` · ${turnFigures(report.output, report.ms)}`}</Text></Box>
+    // truncate-end: the terminal wraps any line wider than itself; this keeps the report on one row.
+    return <Box flexDirection="row">{drawn}<Text dimColor wrap="truncate-end">{` · ${turnFigures(report.output, report.ms)}`}</Text></Box>
   })
 
   // A subagent's turn report, its own dim line under the Agent tool's result.
@@ -1438,7 +1439,8 @@ export const register: Register = (on, options) => {
     const report = agentId && session.subReports[agentId]
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
-    return <Box flexDirection="column">{drawn}<Text dimColor>{turnReport(report.output, report.ms)}</Text></Box>
+    // truncate-end: the terminal wraps any line wider than itself; this keeps the report on one row.
+    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{turnReport(report.output, report.ms)}</Text></Box>
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => drawLine($, e, await next(e)))
