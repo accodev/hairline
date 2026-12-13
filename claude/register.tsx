@@ -346,9 +346,10 @@ const durationFormat = new Intl.DurationFormat(undefined, { style: 'narrow' })
 
 function duration(ms: number): string {
   const largest = DURATION_UNITS.findIndex(([, size]) => ms >= size)
-  const first = largest === -1 ? DURATION_UNITS.length - 1 : largest // an empty format prints nothing, so under 1 second shows "0s"
+  const first = largest === -1 ? DURATION_UNITS.length - 1 : largest // under 1 second falls to seconds
   const shown = DURATION_UNITS.slice(first, first + 2)
   let left = Math.round(Math.max(0, ms) / shown[shown.length - 1]![1]) * shown[shown.length - 1]![1]
+  if (left === 0) return '0s' // the native narrow format prints nothing for zero, so under 500 ms and negative ms show 0s
   const parts: Partial<Record<(typeof DURATION_UNITS)[number][0], number>> = {}
   for (const [unit, size] of shown) {
     parts[unit] = Math.floor(left / size)
