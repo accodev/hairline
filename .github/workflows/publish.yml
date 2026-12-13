@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   release:
+    needs: npm # the tests gate the tag: a failed pi test must not leave a tag and a release on a commit npm never got
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -78,7 +79,6 @@ jobs:
           fi
 
   npm:
-    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
