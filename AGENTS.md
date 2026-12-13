@@ -50,7 +50,7 @@ CI runs both on the Claude Code build in `.github/tools/test/package.json` (2.1.
 - `pi/line.ts` draws the footer as text with SGR codes for the 16 palette slots. `pi/anim.ts` ports `readout.tsx` and `graph.tsx`. Both run under `node --test` without the Pi host.
 - A change to the line in `claude/` needs the same change in `pi/`, in the same PR. See Feature parity.
 - Pi tests live in `pi/tests.ts`. A `*.test.ts` name would make `claude plugin test` run them with the Claude Code test kit. Parsers of text from other programs (`refreshRateOf`, `modelLabel`, `readUsageLimits`, `readExtraBody`) also get fast-check property tests there. Add a dev dependency to `package.json` by hand: `npm install` reformats the file.
-- Check with `npm ci`, `npm run typecheck:pi` and `npm run test:pi`. CI runs them after the Claude Code steps.
+- Check with `npm ci`, `npm run typecheck:pi` and `npm run test:pi`. CI runs them after the Claude Code steps, and the `pi-node24` job runs them on Node 24, the version the publish npm job uses.
 - Bump `version` in `package.json` on a behavior change of the Pi extension.
 
 ## E2E

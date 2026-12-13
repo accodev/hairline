@@ -44,3 +44,24 @@ jobs:
 
       - name: Run the Pi extension tests
         run: npm run test:pi
+
+  # The publish npm job runs Node 24, whose Intl.DurationFormat prints nothing for zero where the
+  # Node 22 fallback prints 0s: the pi tests must pass on both or publish fails after the tag.
+  pi-node24:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install the Pi extension's dev packages
+        run: npm ci
+
+      - name: Type-check the Pi extension
+        run: npm run typecheck:pi
+
+      - name: Run the Pi extension tests
+        run: npm run test:pi
