@@ -218,6 +218,12 @@ export function duration(ms: number): string {
   return durationFormat.format(parts)
 }
 
+// The turn report as one line: ⏱ 23s · 2k out · 86 t/s, dim in the transcript after each turn.
+export function turnReport(output: number, ms: number): string {
+  const tps = ms > 0 ? Math.round(output / (ms / 1000)) : 0 // a zero-length turn divides by nothing
+  return `⏱ ${duration(ms)} · ${human(output)} out · ${tps} t/s`
+}
+
 export function modelLabel(id: string): string {
   // An ID ending in "]" loses all from its first "[", as "[1m]". indexOf: /\[.*\]$/ is quadratic on "[[[...".
   const bare = id.replace(/^claude-/, '')

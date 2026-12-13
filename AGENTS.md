@@ -22,6 +22,7 @@ One name for each area of the line, the same in code, comments, tests, PRs and t
 | ledger | the rows a click on the limits opens: cost, tokens, turns, limits |
 | token split | `in / out / read / write` in the ledger |
 | picker | the rows a click on the model or the effort opens |
+| turn report | the dim line after each turn: duration, output tokens, rate |
 
 ## Check
 
