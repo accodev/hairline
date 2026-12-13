@@ -1439,8 +1439,14 @@ export const register: Register = (on, options) => {
     const report = session.turnReports.findLast(r => r.ms === e.props.durationMs)
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
+    const text = reportLine(report.output, report.ms, e.viewport?.columns)
+    // The terminal paints every dim cell one flat gray, so it keeps dimColor; other surfaces
+    // have theme keys and draw the report in a darker gray.
+    const line = e.surface === 'terminal'
+      ? <Text dimColor wrap="truncate-end">{text}</Text>
+      : <Text color="subtle" wrap="truncate-end">{text}</Text>
     // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
-    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{reportLine(report.output, report.ms, e.viewport?.columns)}</Text></Box>
+    return <Box flexDirection="column">{drawn}{line}</Box>
   })
 
   // A subagent's turn report, its own dim line under the Agent tool's result.
@@ -1450,8 +1456,14 @@ export const register: Register = (on, options) => {
     const report = agentId && session.subReports[agentId]
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
+    const text = reportLine(report.output, report.ms, e.viewport?.columns)
+    // The terminal paints every dim cell one flat gray, so it keeps dimColor; other surfaces
+    // have theme keys and draw the report in a darker gray.
+    const line = e.surface === 'terminal'
+      ? <Text dimColor wrap="truncate-end">{text}</Text>
+      : <Text color="subtle" wrap="truncate-end">{text}</Text>
     // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
-    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{reportLine(report.output, report.ms, e.viewport?.columns)}</Text></Box>
+    return <Box flexDirection="column">{drawn}{line}</Box>
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => drawLine($, e, await next(e)))

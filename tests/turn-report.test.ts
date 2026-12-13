@@ -55,4 +55,11 @@ test('a subagent turn report draws under its Agent result', async ($, on) => {
   const shrunk = await narrow.find({ type: 'Text', text: /t\/s/ })
   expect(shrunk?.text).toBe('100 t/s')
   await narrow.unmount()
+  // The desktop app has theme keys: the report draws in the subtle theme key, no dimColor.
+  const desktop = await $.ui.mount({ plugin: 'hairline', component: 'ToolResult', requestId: 'ToolResult', surface: 'desktop', viewport: { columns: 80, rows: 24 }, props: { tool: 'Agent', tool_use_id: agentCallId, output: {}, isErrored: false } })
+  const desktopLine = await desktop.find({ type: 'Text', text: /⏱/ })
+  expect(desktopLine?.text).toBe('⏱ 5s · 500 out · 100 t/s')
+  expect(desktopLine?.props.color).toBe('subtle')
+  expect(desktopLine?.props.dimColor).toBeUndefined()
+  await desktop.unmount()
 })
