@@ -364,14 +364,10 @@ test('the extension draws the footer from Pi events', async () => {
   assert.deepEqual(appended.map(a => a.customType), ['hairline-turn-report'])
   assert.equal((appended[0]!.data as { output: number }).output, 500)
   const report = renderers.get('hairline-turn-report')!({ data: { output: 2_000, ms: 23_256 } }, { expanded: false }, { fg: (_color: string, text: string) => text })
-  assert.ok(report.render(80).join('').includes('23s · 2k out · 86 t/s'))
-  // A narrow terminal cuts the report on one row instead of wrapping it to a second line.
-  const narrow = report.render(10)
-  assert.equal(narrow.length, 1)
-  assert.ok(plain(narrow[0]!).trimEnd().endsWith('...'))
-  const wide = report.render(60)
-  assert.equal(wide.length, 1)
-  assert.ok(plain(wide[0]!).includes('⏱ 23s · 2k out · 86 t/s'))
+  // The report shrinks by tiers to the terminal width, one dim line each: full, figures, rate.
+  assert.deepEqual(report.render(100).map(plain), ['⏱ 23s · 2k out · 86 t/s'])
+  assert.deepEqual(report.render(20).map(plain), ['2k out · 86 t/s'])
+  assert.deepEqual(report.render(8).map(plain), ['86 t/s'])
   await new Promise(done => setTimeout(done, 1_000)) // the readout scrambles, then settles
   assert.match(line(), /bash npm test/)
   await emit('agent_settled', { aborted: false })

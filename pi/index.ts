@@ -3,9 +3,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getSupportedThinkingLevels, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import { copyToClipboard, getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { TruncatedText } from '@earendil-works/pi-tui'
 import { isScrambling, lineText, newReadout, newGraph, scanPasses, scanStep, SCAN_MAX_STEP_MS, waitingText, setReadoutKind, readoutFrame, graphText, tickReadout, tickGraph } from './anim.ts'
-import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, type Stats, toolArg, toolName, type Tool, trimSeparators, turnReport, type View, worktreeOf } from './line.ts'
+import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, reportLine, type Stats, toolArg, toolName, type Tool, trimSeparators, type View, worktreeOf } from './line.ts'
 
 const RATE_WINDOW_MS = 1_000
 const RATE_MIN_WINDOW_MS = 100 // the first chunks' rate, over at least this, so one chunk draws no spike
@@ -573,8 +572,11 @@ export default function hairline(pi: ExtensionAPI) {
   // and no host API marks a subagent's turn from here, so the line is the main loop's alone.
   pi.registerEntryRenderer('hairline-turn-report', (entry, _options, theme) => {
     const data = entry.data as { output: number; ms: number }
-    // Text wraps at the width; TruncatedText cuts at it, so the report stays on one line.
-    return new TruncatedText(theme.fg('dim', turnReport(data.output, data.ms)))
+    // The report shrinks by tiers to the terminal width, drawn as one dim line that always fits.
+    return {
+      render: (width: number) => [theme.fg('dim', reportLine(data.output, data.ms, width))],
+      invalidate: () => {},
+    }
   })
 
   pi.on('turn_end', async (e) => {

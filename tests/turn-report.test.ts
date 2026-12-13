@@ -11,21 +11,24 @@ test('the turn report names the duration, the output tokens and the rate', () =>
 
 const usage = (output: number) => ({ input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: output, model: 'claude-opus-5-5' })
 
-test('appends the turn report to the engine line that closes a turn', async ($, on) => {
+test('the turn report is its own dim line that shrinks to fit the terminal', async ($, on) => {
   // The hook beneath the plugin answers each turn's usage, as the engine's does, and stands for
-  // the engine's drawing of the line the report appends to.
-  on('turn.complete', ($, e) => ({ text: 'done', usage: e.agentId ? usage(500) : e.durationMs === 23_256 ? usage(2_000) : usage(700) } as never))
+  // the engine's drawing of the turn line the report sits under.
+  on('turn.complete', ($, e) => ({ text: 'done', usage: usage(e.agentId ? 500 : 2_000) } as never))
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['Baked for 23s'] }))
   await $.turn.complete({ answer: 'done', durationMs: 23_256, isAborted: false, turnId: 't1', reason: 'answer' } as never)
-  await $.turn.complete({ answer: 'done', durationMs: 7_000, isAborted: false, turnId: 't2', reason: 'answer' } as never)
-  // A re-render of the first line shows that turn's figures, not the newest.
-  const ui = await $.ui.mount({ plugin: 'hairline', component: 'TurnDuration', requestId: 'TurnDuration', surface: 'terminal', viewport: { columns: 80, rows: 24 }, props: { word: 'Baked', durationMs: 23_256 } })
-  const appended = await ui.find({ type: 'Text', text: / · .* t\/s$/ })
-  expect(appended?.text).toBe(' · 2k out · 86 t/s')
-  expect(appended?.props.dimColor).toBe(true)
-  // A narrow terminal cuts the report on one row instead of wrapping it to a second line.
-  expect(appended?.props.wrap).toBe('truncate-end')
-  await ui.unmount()
+  const reportAt = async (columns: number) => {
+    const ui = await $.ui.mount({ plugin: 'hairline', component: 'TurnDuration', requestId: 'TurnDuration', surface: 'terminal', viewport: { columns, rows: 24 }, props: { word: 'Baked', durationMs: 23_256 } })
+    const found = await ui.find({ type: 'Text', text: /t\/s/ })
+    await ui.unmount()
+    return found
+  }
+  // The report shrinks by tiers to the terminal width: full, then figures, then the rate that always fits.
+  const wide = await reportAt(100)
+  expect(wide?.text).toBe('⏱ 23s · 2k out · 86 t/s')
+  expect(wide?.props.dimColor).toBe(true)
+  expect((await reportAt(20))?.text).toBe('2k out · 86 t/s')
+  expect((await reportAt(8))?.text).toBe('86 t/s')
 })
 
 test('a subagent turn report draws under its Agent result', async ($, on) => {
@@ -44,7 +47,12 @@ test('a subagent turn report draws under its Agent result', async ($, on) => {
   const line = await ui.find({ type: 'Text', text: /⏱/ })
   expect(line?.text).toBe('⏱ 5s · 500 out · 100 t/s')
   expect(line?.props.dimColor).toBe(true)
-  // A narrow terminal cuts the report on one row instead of wrapping it to a second line.
+  // A narrow terminal shrinks the report by tiers; truncate-end is the last resort under the rate.
   expect(line?.props.wrap).toBe('truncate-end')
   await ui.unmount()
+  // The subagent path shrinks by tiers too: at 12 columns the report is the rate alone.
+  const narrow = await $.ui.mount({ plugin: 'hairline', component: 'ToolResult', requestId: 'ToolResult', surface: 'terminal', viewport: { columns: 12, rows: 24 }, props: { tool: 'Agent', tool_use_id: agentCallId, output: {}, isErrored: false } })
+  const shrunk = await narrow.find({ type: 'Text', text: /t\/s/ })
+  expect(shrunk?.text).toBe('100 t/s')
+  await narrow.unmount()
 })
