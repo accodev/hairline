@@ -225,6 +225,17 @@ export function turnReport(output: number, ms: number): string {
   return `⏱ ${duration(ms)} · ${human(output)} out · ${tps} t/s`
 }
 
+// The report shrinks by tiers until it fits the terminal width: the full line, then the figures,
+// then just the rate. The rate is the one figure a reader cannot do without, so it always survives.
+export function reportLine(output: number, ms: number, width: number | undefined): string {
+  const full = turnReport(output, ms)
+  if (width === undefined || width >= full.length) return full
+  const tps = ms > 0 ? Math.round(output / (ms / 1000)) : 0 // a zero-length turn divides by nothing
+  const figures = `${human(output)} out · ${tps} t/s`
+  if (width >= figures.length) return figures
+  return `${tps} t/s`
+}
+
 export function modelLabel(id: string): string {
   // An ID ending in "]" loses all from its first "[", as "[1m]". indexOf: /\[.*\]$/ is quadratic on "[[[...".
   const bare = id.replace(/^claude-/, '')

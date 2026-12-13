@@ -372,6 +372,17 @@ export function turnReport(output: number, ms: number): string {
   return `⏱ ${duration(ms)} · ${turnFigures(output, ms)}`
 }
 
+// The report shrinks by tiers until it fits the terminal width: the full line, then the figures,
+// then just the rate. The rate is the one figure a reader cannot do without, so it always survives.
+export function reportLine(output: number, ms: number, width: number | undefined): string {
+  const full = turnReport(output, ms)
+  if (width === undefined || width >= full.length) return full
+  const figures = turnFigures(output, ms)
+  if (width >= figures.length) return figures
+  const tps = ms > 0 ? Math.round(output / (ms / 1000)) : 0 // a zero-length turn divides by nothing
+  return `${tps} t/s`
+}
+
 // usdRate stays the rate when the fetch fails or the organization's web-fetch policy refuses it.
 async function readExchange($: EngineInterface): Promise<void> {
   const today = new Date().toISOString().slice(0, 10)
@@ -1420,16 +1431,16 @@ export const register: Register = (on, options) => {
     return settled
   })
 
-  // The turn report appended to the engine's turn-closing line: the line draws after the turn
-  // settles, so turn.complete has the figures by then. The record matches the line's own
+  // The turn report on its own dim line under the engine's turn-closing line: the line draws after
+  // the turn settles, so turn.complete has the figures by then. The record matches the line's own
   // durationMs, so a re-render of an older turn shows that turn's figures.
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
     const drawn = await next(e)
     const report = session.turnReports.findLast(r => r.ms === e.props.durationMs)
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
-    // truncate-end: the terminal wraps any line wider than itself; this keeps the report on one row.
-    return <Box flexDirection="row">{drawn}<Text dimColor wrap="truncate-end">{` · ${turnFigures(report.output, report.ms)}`}</Text></Box>
+    // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
+    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{reportLine(report.output, report.ms, e.viewport?.columns)}</Text></Box>
   })
 
   // A subagent's turn report, its own dim line under the Agent tool's result.
@@ -1439,8 +1450,8 @@ export const register: Register = (on, options) => {
     const report = agentId && session.subReports[agentId]
     if (!report) return drawn
     const { Box, Text } = $.ui.resolve(e)
-    // truncate-end: the terminal wraps any line wider than itself; this keeps the report on one row.
-    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{turnReport(report.output, report.ms)}</Text></Box>
+    // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
+    return <Box flexDirection="column">{drawn}<Text dimColor wrap="truncate-end">{reportLine(report.output, report.ms, e.viewport?.columns)}</Text></Box>
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => drawLine($, e, await next(e)))
