@@ -23,6 +23,8 @@ test('appends the turn report to the engine line that closes a turn', async ($, 
   const appended = await ui.find({ type: 'Text', text: / · .* t\/s$/ })
   expect(appended?.text).toBe(' · 2k out · 86 t/s')
   expect(appended?.props.dimColor).toBe(true)
+  // A narrow terminal cuts the report on one row instead of wrapping it to a second line.
+  expect(appended?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 
@@ -42,5 +44,7 @@ test('a subagent turn report draws under its Agent result', async ($, on) => {
   const line = await ui.find({ type: 'Text', text: /⏱/ })
   expect(line?.text).toBe('⏱ 5s · 500 out · 100 t/s')
   expect(line?.props.dimColor).toBe(true)
+  // A narrow terminal cuts the report on one row instead of wrapping it to a second line.
+  expect(line?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })

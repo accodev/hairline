@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getSupportedThinkingLevels, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import { copyToClipboard, getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { Text } from '@earendil-works/pi-tui'
+import { TruncatedText } from '@earendil-works/pi-tui'
 import { isScrambling, lineText, newReadout, newGraph, scanPasses, scanStep, SCAN_MAX_STEP_MS, waitingText, setReadoutKind, readoutFrame, graphText, tickReadout, tickGraph } from './anim.ts'
 import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, type Stats, toolArg, toolName, type Tool, trimSeparators, turnReport, type View, worktreeOf } from './line.ts'
 
@@ -573,7 +573,8 @@ export default function hairline(pi: ExtensionAPI) {
   // and no host API marks a subagent's turn from here, so the line is the main loop's alone.
   pi.registerEntryRenderer('hairline-turn-report', (entry, _options, theme) => {
     const data = entry.data as { output: number; ms: number }
-    return new Text(theme.fg('dim', turnReport(data.output, data.ms)))
+    // Text wraps at the width; TruncatedText cuts at it, so the report stays on one line.
+    return new TruncatedText(theme.fg('dim', turnReport(data.output, data.ms)))
   })
 
   pi.on('turn_end', async (e) => {
