@@ -5,6 +5,7 @@ test('the turn report names the duration, the output tokens and the rate', () =>
   expect(turnFigures(2_000, 23_256)).toBe('2k out · 86 t/s')
   expect(turnFigures(0, 0)).toBe('0 out · 0 t/s') // a zero-length turn divides by nothing
   expect(turnReport(2_000, 23_256)).toBe('⏱ 23s · 2k out · 86 t/s')
+  expect(turnReport(0, 0)).toBe('⏱ 0s · 0 out · 0 t/s') // a zero-length turn divides by nothing
   expect(turnReport(1_500, 65_000)).toBe('⏱ 1m 5s · 2k out · 23 t/s')
 })
 

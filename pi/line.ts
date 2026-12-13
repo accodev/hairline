@@ -210,6 +210,7 @@ export function duration(ms: number): string {
   const shown = DURATION_UNITS.slice(first, first + 2)
   const step = shown[shown.length - 1]![1]
   let left = Math.round(Math.max(0, ms) / step) * step
+  if (left === 0) return '0s' // the native narrow format prints nothing for zero, so under 500 ms and negative ms show 0s
   const parts: Partial<Record<string, number>> = {}
   for (const [unit, size] of shown) {
     parts[unit] = Math.floor(left / size)
