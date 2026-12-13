@@ -11,8 +11,10 @@ test('the turn report names the duration, the output tokens and the rate', () =>
 const usage = (output: number) => ({ input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: output, model: 'claude-opus-5-5' })
 
 test('appends the turn report to the engine line that closes a turn', async ($, on) => {
-  // The hook beneath the plugin answers each turn's usage, as the engine's does.
+  // The hook beneath the plugin answers each turn's usage, as the engine's does, and stands for
+  // the engine's drawing of the line the report appends to.
   on('turn.complete', ($, e) => ({ text: 'done', usage: e.agentId ? usage(500) : e.durationMs === 23_256 ? usage(2_000) : usage(700) } as never))
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['Baked for 23s'] }))
   await $.turn.complete({ answer: 'done', durationMs: 23_256, isAborted: false, turnId: 't1', reason: 'answer' } as never)
   await $.turn.complete({ answer: 'done', durationMs: 7_000, isAborted: false, turnId: 't2', reason: 'answer' } as never)
   // A re-render of the first line shows that turn's figures, not the newest.
@@ -25,6 +27,8 @@ test('appends the turn report to the engine line that closes a turn', async ($, 
 
 test('a subagent turn report draws under its Agent result', async ($, on) => {
   on('turn.complete', ($, e) => ({ text: 'done', usage: e.agentId ? usage(500) : usage(2_000) } as never))
+  // The test's ui.render hook stands for the engine's drawing of the Agent result.
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['agent done'] }))
   // The Agent tool itself does not run under the test: the hook beneath answers its record.
   let agentCallId = ''
   on('tool.call', { tool: 'Agent' }, ($, e) => {
