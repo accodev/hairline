@@ -19,6 +19,8 @@ The row under it shows the repository, the worktree and the branch on the left. 
 
 While idle, hairline reads the account's 5h and 7d use once a minute, so other sessions' use shows too. The colors come from your terminal's own palette.
 
+As of 3.0.0 the turn report, the dim line after each turn, lives in its own mod: [colophon](https://github.com/accodev/colophon) (`accodev/colophon`, npm `@accodev/colophon`).
+
 ## Layouts
 
 The `layout` setting picks how the line shows what Claude is doing.

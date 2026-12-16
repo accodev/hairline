@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { getSupportedThinkingLevels, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import { copyToClipboard, getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { isScrambling, lineText, newReadout, newGraph, scanPasses, scanStep, SCAN_MAX_STEP_MS, waitingText, setReadoutKind, readoutFrame, graphText, tickReadout, tickGraph } from './anim.ts'
-import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, reportLine, type Stats, toolArg, toolName, type Tool, trimSeparators, type View, worktreeOf } from './line.ts'
+import { basename, counted, drawFooter, LAYOUTS, type Layout, MIDDLE_GRAPH_CELLS, type Extra, type Hit, HOUR_MS, modelLabel, type Limit, type LimitStart, type Phase, readExtraBody, readUsageLimits, readoutTarget, refreshRateOf, GRAPH_CELLS, type Stats, toolArg, toolName, type Tool, trimSeparators, type View, worktreeOf } from './line.ts'
 
 const RATE_WINDOW_MS = 1_000
 const RATE_MIN_WINDOW_MS = 100 // the first chunks' rate, over at least this, so one chunk draws no spike
@@ -169,10 +169,6 @@ export default function hairline(pi: ExtensionAPI) {
   let phase: Phase = 'idle'
   let tools: Tool[] = []
   let sentAt = 0
-  // The turn report: when the turn started, and the last turnIndex appended, so one turn
-  // appends once.
-  let turnAt = 0
-  let reportedTurn = -1
   let tps = 0
   let scanAt = 0 // the scan layout's passes so far
   let readoutTps = 0 // the figure the readout shows, eased every READOUT_EASE_MS
@@ -518,7 +514,6 @@ export default function hairline(pi: ExtensionAPI) {
     model = c.model?.id ?? ''
     currentModel = c.model
     sessionId = c.sessionManager.getSessionId()
-    turnAt = 0
     stats = sumUsage(c)
     const store = readStore()
     saved = { turns: 0, activeMs: 0, limitStart: {}, ...store.sessions?.find(s => s.sessionId === sessionId), sessionId, costStart: null }
@@ -557,35 +552,12 @@ export default function hairline(pi: ExtensionAPI) {
 
   pi.on('agent_start', async () => {
     run = { at: Date.now(), tokens: counted(stats), usd: stats.costUsd }
-    // Pi resets the turn index on every agent run: the report keys again from zero.
-    reportedTurn = -1
   })
 
   pi.on('turn_start', async () => {
     tools = []
     sentAt = Date.now()
-    turnAt = sentAt
     setPhase('sending')
-  })
-
-  // The turn report: one dim transcript line per turn. Pi's subagents run as separate sessions,
-  // and no host API marks a subagent's turn from here, so the line is the main loop's alone.
-  pi.registerEntryRenderer('hairline-turn-report', (entry, _options, theme) => {
-    const data = entry.data as { output: number; ms: number }
-    // The report shrinks by tiers to the terminal width, drawn as one dim line that always fits.
-    return {
-      render: (width: number) => [theme.fg('dim', reportLine(data.output, data.ms, width))],
-      invalidate: () => {},
-    }
-  })
-
-  pi.on('turn_end', async (e) => {
-    if (e.turnIndex <= reportedTurn) return // one append per turn
-    reportedTurn = e.turnIndex
-    if (!turnAt) return // a turn this extension did not see start
-    const u = e.message.role === 'assistant' ? (e.message as AssistantMessage).usage : undefined
-    if (!u) return
-    pi.appendEntry('hairline-turn-report', { output: u.output, ms: Date.now() - turnAt })
   })
 
   pi.on('after_provider_response', async e => setLimits(readLimits(e.headers)))

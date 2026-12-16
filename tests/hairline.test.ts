@@ -150,6 +150,39 @@ test('/hairline shows or hides the ledger, id copies the session id, fonts looks
   await ui.unmount()
 })
 
+// The turn report moved to colophon: the turn lines draw as the engine draws them, and a
+// subagent's turn still counts in the ledger's split.
+test('main and subagent turns count in the ledger; the turn lines pass through untouched', async ($, on) => {
+  const clock = mock.clock(on)
+  const usage = (output: number) => ({ input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: output, model: 'claude-opus-5-5' })
+  on('session.start', () => ({ cwd: 'C:/code/hairline' }))
+  on('session.cwd', () => ({ value: 'C:/code/hairline' }))
+  on('session.usage', () => ({ value: { startedAt: Date.now(), cost: { usd: 1 }, context: { tokens: 1_000, window: 200_000, percent: 1 }, rateLimits: [] } }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.id', () => ({ value: SESSION_ID }))
+  on('config.list', () => ({ value: [] }))
+  on('turn.complete', ($, e) => ({ text: 'done', usage: usage(e.agentId ? 500 : 2_000) } as never))
+  on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['hint' in e.props ? e.props.hint : 'Baked for 23s'] }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: 'C:/code/hairline' })
+  await $.turn.complete({ answer: 'done', durationMs: 23_000, isAborted: false, turnId: 't1', reason: 'answer' } as never)
+  await $.turn.complete({ answer: '', durationMs: 5_000, isAborted: false, turnId: 't2', agentId: 'agent-1', reason: 'answer' } as never)
+
+  const ui = await $.ui.mount({ ...HINT, surface: 'terminal' })
+  await $.command.run({ command: 'hairline', args: '' })
+  await clock.settle()
+  expect(await ui.find({ type: 'Text', text: '80%' })).toBeDefined() // main: 2,010 of 2,520 tokens
+  expect(await ui.find({ type: 'Text', text: '20%' })).toBeDefined() // subagents: 510
+  expect(await ui.find({ type: 'Text', text: '2' })).toBeDefined() // turns
+  expect(await ui.find({ type: 'Text', text: 'last turn ' })).toBeDefined()
+  await ui.unmount()
+
+  for (const component of ['TurnDuration', 'ToolResult'] as const) {
+    const line = await $.ui.mount({ plugin: 'hairline', component, requestId: component, surface: 'terminal', viewport: { columns: 80, rows: 24 }, props: component === 'TurnDuration' ? { word: 'Baked', durationMs: 23_000 } : { tool: 'Agent', tool_use_id: 'call-1', output: {}, isErrored: false } } as never)
+    expect(JSON.stringify(await line.drawn())).not.toMatch(/⏱|t\/s/)
+    await line.unmount()
+  }
+})
+
 test('a worktree shows the repository name, then the worktree and the branch', async ($, on) => {
   const clock = mock.clock(on)
   const top = 'C:/code/hairline/.claude/worktrees/extra-usage'
