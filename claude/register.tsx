@@ -16,7 +16,6 @@ const IDLE_REFRESH_MS = 60_000
 const RATE_WINDOW_MS = 1_000
 const RATE_WARMUP_MS = 1_000
 const HINT_REDRAWS_MAX = 30 // Claude Code folds hint-line redraws past 30 a second
-const TURN_REPORTS_MAX = 8 // recent turns the TurnDuration hook can match a re-render against
 const FRAMES_MAX = 240 // the fastest common panel; animationFps 0 matches the display
 const FRAMES_FALLBACK = 60 // when no command reports the display's refresh rate
 // Claude Code fires a Client's timer about 30 times a second at most, and each animation moves one
@@ -148,12 +147,6 @@ type Session = {
   rateLimits: SessionRateLimit[]
   costUsd: number | null
   lastTurn: { tokens: number; ms: number } | null
-  // The turn report: the main loop's recent turns and each subagent's sums, which the TurnDuration
-  // and ToolResult render hooks read after the turn settles. The list keeps recent turns because
-  // a re-render of an older line shows that turn's figures, not the newest.
-  turnReports: { output: number; ms: number }[]
-  subReports: Record<string, { output: number; ms: number }>
-  agentOf: Record<string, string> // an Agent call's tool_use_id, to the agent it started
   lastTurnUsd: number | null
   lastRequestAt: number | null // the prompt cache's TTL counts from here
   pickedEffort: string | null
@@ -166,7 +159,7 @@ type Session = {
 const emptyStats = (): Stats => ({ input: 0, write: 0, read: 0, output: 0, main: 0, sub: 0, turns: 0, activeMs: 0, costStart: null })
 const emptySession = (): Session => ({
   folder: '', worktree: null, branch: null, effort: null, stats: emptyStats(), limitStart: {}, tokensPerSecond: 0, readoutTps: 0, phase: 'idle', tools: [], sentAt: 0, streaming: false,
-  context: null, compactAt: null, rateLimits: [], costUsd: null, lastTurn: null, turnReports: [], subReports: {}, agentOf: {}, lastTurnUsd: null, lastRequestAt: null, pickedEffort: null, pickBase: null, seen: { effort: null, model: null },
+  context: null, compactAt: null, rateLimits: [], costUsd: null, lastTurn: null, lastTurnUsd: null, lastRequestAt: null, pickedEffort: null, pickBase: null, seen: { effort: null, model: null },
 })
 let session = emptySession()
 let loaded = false
@@ -359,29 +352,6 @@ function duration(ms: number): string {
 }
 
 const untilReset = (resetsAt: string) => duration(Date.parse(resetsAt) - Date.now())
-
-// The turn report's figures: output tokens and the rate, "2k out · 86 t/s". The engine's
-// turn-closing line already names the duration, so the append leaves it out.
-export function turnFigures(output: number, ms: number): string {
-  const tps = ms > 0 ? Math.round(output / (ms / 1000)) : 0 // a zero-length turn divides by nothing
-  return `${human(output)} out · ${tps} t/s`
-}
-
-// The whole turn report as one line: ⏱ 23s · 2k out · 86 t/s, under a subagent's Agent result.
-export function turnReport(output: number, ms: number): string {
-  return `⏱ ${duration(ms)} · ${turnFigures(output, ms)}`
-}
-
-// The report shrinks by tiers until it fits the terminal width: the full line, then the figures,
-// then just the rate. The rate is the one figure a reader cannot do without, so it always survives.
-export function reportLine(output: number, ms: number, width: number | undefined): string {
-  const full = turnReport(output, ms)
-  if (width === undefined || width >= full.length) return full
-  const figures = turnFigures(output, ms)
-  if (width >= figures.length) return figures
-  const tps = ms > 0 ? Math.round(output / (ms / 1000)) : 0 // a zero-length turn divides by nothing
-  return `${tps} t/s`
-}
 
 // usdRate stays the rate when the fetch fails or the organization's web-fetch policy refuses it.
 async function readExchange($: EngineInterface): Promise<void> {
@@ -1376,15 +1346,10 @@ export const register: Register = (on, options) => {
       s.turns += 1
       if (e.agentId) {
         s.sub += spent
-        // The subagent's turn report sums its turns; the Agent result draws it once.
-        const sub = session.subReports[e.agentId] ?? (session.subReports[e.agentId] = { output: 0, ms: 0 })
-        sub.output += u.output_tokens
-        sub.ms += e.durationMs
       } else {
         s.main += spent
         s.activeMs += e.durationMs
         session.lastTurn = { tokens: spent, ms: e.durationMs }
-        session.turnReports = [...session.turnReports, { output: u.output_tokens, ms: e.durationMs }].slice(-TURN_REPORTS_MAX)
       }
       redraw($)
       save($)
@@ -1420,50 +1385,6 @@ export const register: Register = (on, options) => {
   on('ui.fault', async ($, e, next) => {
     $.ui.toast(`hairline: ${e.module} failed (${e.phase}): ${e.reason}`)
     return next(e)
-  })
-
-  // The Agent result names the agent its call started, so the ToolResult hook can find the
-  // subagent's turn report under the result.
-  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
-    const settled = await next(e)
-    const agentId = (settled.result as { agentId?: string } | undefined)?.agentId
-    if (agentId) session.agentOf[e.tool_use_id ?? ''] = agentId
-    return settled
-  })
-
-  // The turn report on its own dim line under the engine's turn-closing line: the line draws after
-  // the turn settles, so turn.complete has the figures by then. The record matches the line's own
-  // durationMs, so a re-render of an older turn shows that turn's figures.
-  on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    const drawn = await next(e)
-    const report = session.turnReports.findLast(r => r.ms === e.props.durationMs)
-    if (!report) return drawn
-    const { Box, Text } = $.ui.resolve(e)
-    const text = reportLine(report.output, report.ms, e.viewport?.columns)
-    // The terminal paints every dim cell one flat gray, so it keeps dimColor; other surfaces
-    // have theme keys and draw the report in a darker gray.
-    const line = e.surface === 'terminal'
-      ? <Text dimColor wrap="truncate-end">{text}</Text>
-      : <Text color="subtle" wrap="truncate-end">{text}</Text>
-    // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
-    return <Box flexDirection="column">{drawn}{line}</Box>
-  })
-
-  // A subagent's turn report, its own dim line under the Agent tool's result.
-  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
-    const drawn = await next(e)
-    const agentId = e.props.tool === 'Agent' ? session.agentOf[e.props.tool_use_id] : undefined
-    const report = agentId && session.subReports[agentId]
-    if (!report) return drawn
-    const { Box, Text } = $.ui.resolve(e)
-    const text = reportLine(report.output, report.ms, e.viewport?.columns)
-    // The terminal paints every dim cell one flat gray, so it keeps dimColor; other surfaces
-    // have theme keys and draw the report in a darker gray.
-    const line = e.surface === 'terminal'
-      ? <Text dimColor wrap="truncate-end">{text}</Text>
-      : <Text color="subtle" wrap="truncate-end">{text}</Text>
-    // The report shrinks by tiers to the terminal width; truncate-end is the last resort under the rate.
-    return <Box flexDirection="column">{drawn}{line}</Box>
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => drawLine($, e, await next(e)))

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import fc from 'fast-check'
 import { visibleWidth } from '@earendil-works/pi-tui'
 import { frameText, newGraph, scanCells, SECONDS_WIDTH, sendingText, graphText, tickGraph, waitingText } from './anim.ts'
-import { basename, cutWorkspace, drawFooter, duration, human, modelLabel, readExtraBody, readUsageLimits, READOUT_WIDTH, readoutTarget, refreshRateOf, TOOL_WIDTH, toolArg, toolReadout, trimSeparators, turnReport, type View, worktreeOf } from './line.ts'
+import { basename, cutWorkspace, drawFooter, duration, human, modelLabel, readExtraBody, readUsageLimits, READOUT_WIDTH, readoutTarget, refreshRateOf, TOOL_WIDTH, toolArg, toolReadout, trimSeparators, type View, worktreeOf } from './line.ts'
 
 const chr = String.fromCharCode(27)
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '')
@@ -187,12 +187,6 @@ test('figures and times keep their short forms', () => {
   assert.equal(sendingText(4_160, 8), '    4.1s')
 })
 
-test('the turn report names the duration, the output tokens and the rate', () => {
-  assert.equal(turnReport(2_000, 23_256), '⏱ 23s · 2k out · 86 t/s')
-  assert.equal(turnReport(0, 0), '⏱ 0s · 0 out · 0 t/s') // a zero-length turn divides by nothing
-  assert.equal(turnReport(1_500, 65_000), '⏱ 1m 5s · 2k out · 23 t/s')
-})
-
 test('the readout scrambles, then settles left to right', () => {
   assert.notEqual(frameText('idle', 'sending', 0), 'sending')
   assert.equal(frameText('idle', 'sending', 2 + 7), 'sending')
@@ -337,7 +331,7 @@ test('the extension draws the footer from Pi events', async () => {
       onTerminalInput: () => () => {},
     },
   }
-  const emit = (name: string, e: unknown = {}) => handlers.get(name)!(e, ctx)
+  const emit = (name: string, e: unknown = {}) => handlers.get(name)?.(e, ctx)
   const line = () => footer!.render(160).slice(0, 2).map(plain).join('\n')
   await emit('session_start', { reason: 'startup' })
   assert.match(line(), /^━+ 25% [─┃]+\nmarket-it \((?:\S )?feat\/pi\) +--- tok {3}opus 5\.5 high · 02c6e8dd$/)
@@ -358,25 +352,16 @@ test('the extension draws the footer from Pi events', async () => {
   const message = { role: 'assistant', usage, content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'npm test' } }] }
   entries.push({ type: 'message', message })
   await emit('message_end', { message })
-  // The turn report: one entry per turn, however many times the turn ends, drawn as one dim line.
-  await emit('turn_end', { type: 'turn_end', turnIndex: 0, message, messageEntryId: 'e1' })
-  await emit('turn_end', { type: 'turn_end', turnIndex: 0, message, messageEntryId: 'e2' })
-  assert.deepEqual(appended.map(a => a.customType), ['hairline-turn-report'])
-  assert.equal((appended[0]!.data as { output: number }).output, 500)
-  const report = renderers.get('hairline-turn-report')!({ data: { output: 2_000, ms: 23_256 } }, { expanded: false }, { fg: (_color: string, text: string) => text })
-  // The report shrinks by tiers to the terminal width, one dim line each: full, figures, rate.
-  assert.deepEqual(report.render(100).map(plain), ['⏱ 23s · 2k out · 86 t/s'])
-  assert.deepEqual(report.render(20).map(plain), ['2k out · 86 t/s'])
-  assert.deepEqual(report.render(8).map(plain), ['86 t/s'])
   await new Promise(done => setTimeout(done, 1_000)) // the readout scrambles, then settles
   assert.match(line(), /bash npm test/)
   await emit('agent_settled', { aborted: false })
   assert.match(line(), /5h 38% {3}opus/)
-  // The second prompt: Pi resets the turn index per agent run, so the report appends again.
+  // The turn report moved to colophon: hairline appends no entry and registers no renderer.
   await emit('agent_start')
   await emit('turn_start')
-  await emit('turn_end', { type: 'turn_end', turnIndex: 0, message, messageEntryId: 'e3' })
-  assert.equal(appended.length, 2)
+  await emit('turn_end', { type: 'turn_end', turnIndex: 0, message, messageEntryId: 'e1' })
+  assert.equal(appended.length, 0)
+  assert.equal(renderers.size, 0)
 
   const click = async (text: string, row = 0) => {
     const x = [...plain(footer!.render(160)[row]!)].join('').indexOf(text)
@@ -433,12 +418,6 @@ test('refreshRateOf on random text: null or a whole rate from 24 to 500', () => 
   fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 300 }), (output) => {
     const hz = refreshRateOf(output)
     if (hz !== null) assert.ok(Number.isInteger(hz) && hz >= 24 && hz <= 500, String(hz))
-  }))
-})
-
-test('turnReport on random figures: one line, a rate the line can draw', () => {
-  fc.assert(fc.property(fc.nat(1e9), fc.nat(1e9), (output, ms) => {
-    assert.match(turnReport(output, ms), /^⏱ .+ · \S+ out · \d+ t\/s$/) // the duration can be two units
   }))
 })
 
