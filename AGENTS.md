@@ -2,7 +2,7 @@
 
 ## Feature parity: the first rule
 
-Hairline does the same in every agent it supports: Claude Code (`claude/`) and Pi (`pi/`). A change to what the line shows or does lands in all of them in the same PR, with tests in each. A PR that changes one agent alone does not merge. A host that cannot do a feature at all, such as Pi with no transcript render hook, is the only exception, and the PR names the missing host API.
+Hairline does the same in every agent it supports: Claude Code (`claude/`) and Pi (`pi/`). A change to what the line shows or does lands in all of them in the same PR, with tests in each. A PR that changes one agent alone does not merge. A host that cannot do a feature at all, such as Pi with no transcript render hook, is the only exception, and the PR names the missing host API. The parity rule does not cover the Codex CLI provider (`codex/`): it supports a smaller set of features, listed in `README.md` under Codex CLI.
 
 The Claude desktop app never asks for `PromptHint`, so hairline draws there in `AbovePrompt`. `drawLine` serves both; `monospace` restyles hairline's text for the app.
 
@@ -49,19 +49,20 @@ CI runs both on the Claude Code build in `.github/tools/test/package.json` (2.1.
 - `pi/line.ts` draws the footer as text with SGR codes for the 16 palette slots. `pi/anim.ts` ports `readout.tsx` and `graph.tsx`. Both run under `node --test` without the Pi host.
 - A change to the line in `claude/` needs the same change in `pi/`, in the same PR. See Feature parity.
 - Pi tests live in `pi/tests.ts`. A `*.test.ts` name would make `claude plugin test` run them with the Claude Code test kit. Parsers of text from other programs (`refreshRateOf`, `modelLabel`, `readUsageLimits`, `readExtraBody`) also get fast-check property tests there. Add a dev dependency to `package.json` by hand: `npm install` reformats the file.
-- Check with `npm ci`, `npm run typecheck:pi` and `npm run test:pi`. CI runs them after the Claude Code steps, and the `pi-node24` job runs them on Node 24, the version the publish npm job uses.
+- Check with `npm ci`, `npm run typecheck:pi` and `npm run test:pi`. CI runs them after the Claude Code steps, and the `pi-node24` job runs them on Node 24, the version the publish npm job uses. Check the Codex provider with `npm run test:codex`.
 - Bump `version` in `package.json` on a behavior change of the Pi extension.
 
 ## E2E
 
-`tests/e2e/claude.spec.ts` (Claude Code) and `tests/e2e/pi.spec.ts` (Pi) drive real sessions in a pseudo-terminal (`@lydell/node-pty`, read into `@xterm/headless`) and check the context bar, the workspace, the token total and the model, before and after one turn. `tests/e2e/kit.ts` serves a fake Anthropic Messages API, so no API key is needed. `tests/e2e/line.ts` holds the checks both share. The `.spec.ts` names keep `claude plugin test` off them. Run from the repo root, after `npm ci`:
+`tests/e2e/claude.spec.ts` (Claude Code) and `tests/e2e/pi.spec.ts` (Pi) drive real sessions in a pseudo-terminal (`@lydell/node-pty`, read into `@xterm/headless`) and check the context bar, the workspace, the token total and the model, before and after one turn. `tests/e2e/codex.spec.ts` drives a real Codex session and checks its footer. `tests/e2e/kit.ts` serves a fake Anthropic Messages API, so no API key is needed. `tests/e2e/line.ts` holds the checks both share. The `.spec.ts` names keep `claude plugin test` off them. Run from the repo root, after `npm ci`:
 
 ```sh
 npm run e2e:claude
+npm run e2e:codex
 npm run e2e:pi
 ```
 
-Screens land in `tests/e2e/out/`. The `e2e` workflow runs both on Linux for changes to `claude/`, `pi/`, `tests/e2e/` or the npm packages, with the builds in `.github/tools/test`.
+Screens land in `tests/e2e/out/`. The `e2e` workflow runs all three on Linux for changes to `claude/`, `pi/`, `codex/`, `tests/e2e/` or the npm packages, with the Claude Code and Pi builds in `.github/tools/test`.
 
 ## Types
 
