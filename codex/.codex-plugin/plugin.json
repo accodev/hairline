@@ -1,0 +1,7 @@
+{
+  "name": "hairline",
+  "version": "3.1.0",
+  "description": "Show context, workspace, activity, limits and model in the Codex CLI footer.",
+  "license": "MIT",
+  "mcpServers": "./.mcp.json"
+}

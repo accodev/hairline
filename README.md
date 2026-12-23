@@ -7,7 +7,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/accodev/hairline/badge)](https://scorecard.dev/viewer/?uri=github.com/accodev/hairline)
 [![license](https://img.shields.io/github/license/accodev/hairline)](LICENSE)
 
-hairline adds a status line under the prompt: a context bar over one row of facts about the session. It works in Claude Code and in [Pi](https://pi.dev).
+hairline adds a status line under the prompt: a context bar over one row of facts about the session. It works in Claude Code and in [Pi](https://pi.dev). The [Codex CLI](#codex-cli) provider supports a smaller set of features.
 
 ![hairline](https://raw.githubusercontent.com/accodev/hairline/screenshots/line.png)
 
@@ -82,6 +82,21 @@ The 5h and 7d limits come from the headers of Anthropic subscription responses, 
 
 The speed shows from the first streamed chunk. The ledger has no subagent share, because Pi subagents run as separate sessions. hairline keeps its own state in `~/.pi/agent/hairline.json`.
 
+### Codex CLI
+
+Install the plugin from the repository root with Node.js 22 or later on your PATH.
+
+```sh
+codex plugin marketplace add "$PWD"
+codex plugin add hairline@hairline
+```
+
+Start a new Codex session, open `/statusline`, choose **Choose a status line provider** and select **Hairline**. The plugin registers its own local MCP server. To remove it, select **Default status line** and run `codex plugin remove hairline@hairline`.
+
+Codex CLI 0.180.0 supplies the activity, model, effort and session ID. The provider reads Git locally for the workspace. The context bar and 5h and 7d limits appear when Codex supplies usage data.
+
+The footer uses the middle layout with 12 inline bar cells. The CLI clips a second row and supplies neither terminal width nor the auto-compact threshold. Its refresh interval and lack of click events rule out scan animation, the ledger and the picker. The settings and commands below apply to Claude Code and Pi.
+
 ## Command
 
 hairline has one slash command, `/hairline`, the same in Claude Code and Pi:
@@ -124,9 +139,10 @@ Those check the Claude Code mod in `claude/`.
 npm ci
 npm run typecheck:pi
 npm run test:pi
+npm run test:codex
 ```
 
-Those check the Pi extension in `pi/`. CI runs all five commands on every push to `main` and on pull requests.
+Those check the Pi extension and the Codex provider. CI runs all six commands on every push to `main` and on pull requests.
 
 ```sh
 node --experimental-strip-types scripts/screenshots.ts out

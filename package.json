@@ -1,6 +1,6 @@
 {
   "name": "@accodev/hairline",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "A status line for Claude Code and Pi.",
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
     "extensions": ["./pi/index.ts"]
   },
   "scripts": {
+    "test:codex": "node --test codex/tests.mjs",
     "typecheck:pi": "tsc -p pi",
     "test:pi": "node --experimental-strip-types --no-warnings --test pi/tests.ts",
     "e2e:claude": "node --experimental-strip-types --no-warnings tests/e2e/claude.spec.ts",

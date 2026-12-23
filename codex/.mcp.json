@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "hairline": {
+      "command": "node",
+      "cwd": "./",
+      "args": ["statusline.mjs"]
+    }
+  }
+}

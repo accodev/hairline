@@ -32,6 +32,9 @@ jobs:
       - name: Validate the plugin and its marketplace
         run: claude plugin validate .
 
+      - name: Test the Codex footer
+        run: npm run test:codex
+
       - name: Run the mod tests
         run: claude plugin test .
 
