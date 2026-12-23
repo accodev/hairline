@@ -54,7 +54,7 @@ CI runs both on the Claude Code build in `.github/tools/test/package.json` (2.1.
 
 ## E2E
 
-`tests/e2e/claude.spec.ts` (Claude Code) and `tests/e2e/pi.spec.ts` (Pi) drive real sessions in a pseudo-terminal (`@lydell/node-pty`, read into `@xterm/headless`) and check the context bar, the workspace, the token total and the model, before and after one turn. `tests/e2e/codex.spec.ts` drives a real Codex session and checks its footer. `tests/e2e/kit.ts` serves a fake Anthropic Messages API, so no API key is needed. `tests/e2e/line.ts` holds the checks both share. The `.spec.ts` names keep `claude plugin test` off them. Run from the repo root, after `npm ci`:
+`tests/e2e/claude.spec.ts` (Claude Code) and `tests/e2e/pi.spec.ts` (Pi) drive real sessions in a pseudo-terminal (`@lydell/node-pty`, read into `@xterm/headless`) and check the context bar, the workspace, the token total and the model, before and after one turn. `tests/e2e/codex.spec.ts` drives a real Codex session and checks its footer; it needs `codex` on `PATH`, in the version `.github/workflows/e2e.yml` installs. `tests/e2e/kit.ts` serves a fake Anthropic Messages API, so no API key is needed. `tests/e2e/line.ts` holds the checks both share. The `.spec.ts` names keep `claude plugin test` off them. Run from the repo root, after `npm ci`:
 
 ```sh
 npm run e2e:claude
