@@ -1,7 +1,7 @@
 // Not named *.test.ts: `claude plugin test` would run it with the Claude Code test kit.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { visibleWidth } from '@earendil-works/pi-tui'
 import { frameText, newGraph, scanCells, SECONDS_WIDTH, sendingText, graphText, tickGraph, waitingText } from './anim.ts'
 import { basename, cutWorkspace, drawFooter, duration, human, modelLabel, readExtraBody, readUsageLimits, READOUT_WIDTH, readoutTarget, refreshRateOf, TOOL_WIDTH, toolArg, toolReadout, trimSeparators, type View, worktreeOf } from './line.ts'
